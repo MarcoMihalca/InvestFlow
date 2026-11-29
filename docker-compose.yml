@@ -1,0 +1,21 @@
+services:
+  licenta-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: licenta-1:latest
+    container_name: Licenta_1
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATA_DIR=/app/data
+      - JWT_SECRET=licenta-1-portfolio-secret-2026
+    volumes:
+      - licenta1_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  licenta1_data:
+    name: licenta1_data
