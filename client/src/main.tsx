@@ -6,27 +6,38 @@ import {
   LinearScale,
   PointElement,
   LineElement,
+  LineController,
+  BarElement,
+  BarController,
   ArcElement,
   Filler,
   Tooltip,
   Legend,
 } from 'chart.js';
+import zoomPlugin from 'chartjs-plugin-zoom';
 import './index.css';
 import App from './App';
+import { PreferencesProvider } from './context/PreferencesContext';
 
 ChartJS.register(
   CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
+  LineController,
+  BarElement,
+  BarController,
   ArcElement,
   Filler,
   Tooltip,
-  Legend
+  Legend,
+  zoomPlugin
 );
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <PreferencesProvider>
+      <App />
+    </PreferencesProvider>
   </StrictMode>
 );

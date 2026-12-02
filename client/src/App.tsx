@@ -16,9 +16,11 @@ import {
   PiggyBank,
   BarChart3,
   Coins,
-  PencilLine,
   Banknote,
   SlidersHorizontal,
+  Sun,
+  Moon,
+  Globe,
 } from 'lucide-react';
 import { api } from './api';
 import type {
@@ -36,8 +38,10 @@ import { AssetEvolutionChart } from './components/AssetEvolutionChart';
 import { AllocationChart } from './components/AllocationChart';
 import { TransactionModal } from './components/TransactionModal';
 import { PortfolioModal } from './components/PortfolioModal';
-import { PriceModal } from './components/PriceModal';
 import { DemoCashModal } from './components/DemoCashModal';
+import { IndicatorsModal } from './components/IndicatorsModal';
+import { DEFAULT_ACTIVE_INDICATORS, type IndicatorId } from './utils/indicators';
+import { usePreferences } from './context/PreferencesContext';
 import {
   formatCurrency,
   formatPercent,
@@ -47,6 +51,8 @@ import {
 } from './utils/format';
 
 export default function App() {
+  const { lang, toggleLang, theme, toggleTheme, t } = usePreferences();
+
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -69,7 +75,6 @@ export default function App() {
   const [seedingDemo, setSeedingDemo] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Modals
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [presetTx, setPresetTx] = useState<{
@@ -86,11 +91,48 @@ export default function App() {
     mode: 'create',
   });
 
-  const [priceModal, setPriceModal] = useState<{
-    open: boolean;
-    symbol: string;
-    price: number;
-  }>({ open: false, symbol: '', price: 0 });
+  const [indicatorsModalOpen, setIndicatorsModalOpen] = useState(false);
+  const [activeIndicators, setActiveIndicators] = useState<IndicatorId[]>(() => {
+    try {
+      const saved = localStorage.getItem('investflow_indicators');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed as IndicatorId[];
+      }
+    } catch {}
+    return [...DEFAULT_ACTIVE_INDICATORS];
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('investflow_indicators', JSON.stringify(activeIndicators));
+    } catch {}
+  }, [activeIndicators]);
+
+  const toggleIndicator = useCallback((id: IndicatorId) => {
+    setActiveIndicators((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (txModalOpen || portfolioModalOpen || demoModal.open) {
+        return;
+      }
+      e.preventDefault();
+      setIndicatorsModalOpen(true);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user, txModalOpen, portfolioModalOpen, demoModal.open]);
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -131,7 +173,7 @@ export default function App() {
         return data.holdings[0]?.symbol ?? null;
       });
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Eroare la încărcarea portofoliului.');
+      showToast('error', err instanceof Error ? err.message : 'Error');
     } finally {
       setLoadingOverview(false);
     }
@@ -177,17 +219,24 @@ export default function App() {
       const res = await api.syncPrices(activePortfolioId);
       const okCount = res.synced.filter((s) => s.ok).length;
       if (okCount > 0) {
-        showToast('success', `Cotații live Yahoo Finance actualizate pentru ${okCount} active.`);
+        showToast(
+          'success',
+          lang === 'en'
+            ? `Synced live Yahoo Finance quotes for ${okCount} assets.`
+            : `Cotații live Yahoo Finance actualizate pentru ${okCount} active.`
+        );
       } else {
         showToast(
           'error',
-          'Nu s-au putut prelua cotații live (folosești prețurile salvate/manuale).'
+          lang === 'en'
+            ? 'Could not fetch live quotes (using saved/manual prices).'
+            : 'Nu s-au putut prelua cotații live (folosești prețurile salvate/manuale).'
         );
       }
       await loadOverview();
       await loadAsset();
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Eroare la sincronizare.');
+      showToast('error', err instanceof Error ? err.message : 'Error');
     } finally {
       setSyncingPrices(false);
     }
@@ -201,13 +250,15 @@ export default function App() {
       if (res.inserted > 0) {
         showToast(
           'success',
-          `S-au încărcat ${res.inserted} tranzacții exemplu cu cotații reale Yahoo Finance!`
+          lang === 'en'
+            ? `Loaded ${res.inserted} sample trades with live Yahoo Finance quotes!`
+            : `S-au încărcat ${res.inserted} tranzacții exemplu cu cotații reale Yahoo Finance!`
         );
         await loadPortfolios(activePortfolioId);
         await loadOverview();
       }
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Eroare la popularea datelor demo.');
+      showToast('error', err instanceof Error ? err.message : 'Error');
     } finally {
       setSeedingDemo(false);
     }
@@ -215,64 +266,70 @@ export default function App() {
 
   async function handleDeleteTransaction(tx: Transaction) {
     if (!activePortfolioId) return;
-    if (
-      !window.confirm(
-        `Sigur dorești să ștergi tranzacția ${tx.type} ${tx.symbol} din ${formatShortDate(tx.trade_date)}?`
-      )
-    ) {
-      return;
-    }
+    const msg =
+      lang === 'en'
+        ? `Delete ${tx.type} ${tx.symbol} on ${formatShortDate(tx.trade_date)}?`
+        : `Sigur dorești să ștergi tranzacția ${tx.type} ${tx.symbol} din ${formatShortDate(tx.trade_date)}?`;
+    if (!window.confirm(msg)) return;
     try {
       await api.deleteTransaction(activePortfolioId, tx.id);
-      showToast('success', 'Tranzacția a fost ștearsă.');
+      showToast('success', lang === 'en' ? 'Transaction deleted.' : 'Tranzacția a fost ștearsă.');
       await loadPortfolios(activePortfolioId);
       await loadOverview();
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Nu s-a putut șterge tranzacția.');
+      showToast('error', err instanceof Error ? err.message : 'Error');
     }
   }
 
   async function handleDeletePortfolio() {
     if (!activePortfolio) return;
     if (portfolios.length <= 1) {
-      showToast('error', 'Trebuie să păstrezi cel puțin un portofoliu activ.');
+      showToast(
+        'error',
+        lang === 'en'
+          ? 'You must keep at least one active portfolio.'
+          : 'Trebuie să păstrezi cel puțin un portofoliu activ.'
+      );
       return;
     }
-    if (
-      !window.confirm(
-        `Sigur dorești să ștergi portofoliul „${activePortfolio.name}” și toate tranzacțiile sale?`
-      )
-    ) {
-      return;
-    }
+    const msg =
+      lang === 'en'
+        ? `Delete portfolio "${activePortfolio.name}" and all its transactions?`
+        : `Sigur dorești să ștergi portofoliul „${activePortfolio.name}” și toate tranzacțiile sale?`;
+    if (!window.confirm(msg)) return;
     try {
       await api.deletePortfolio(activePortfolio.id);
-      showToast('success', `Portofoliul „${activePortfolio.name}” a fost șters.`);
+      showToast(
+        'success',
+        lang === 'en'
+          ? `Portfolio "${activePortfolio.name}" deleted.`
+          : `Portofoliul „${activePortfolio.name}” a fost șters.`
+      );
       await loadPortfolios();
     } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'Eroare la ștergere.');
+      showToast('error', err instanceof Error ? err.message : 'Error');
     }
   }
 
   function handleExportCSV() {
     if (!overview || overview.transactions.length === 0) return;
-    const headers = ['Data', 'Tip', 'Simbol', 'Activ', 'Cantitate', 'Pret', 'Comision', 'Notite'];
-    const rows = overview.transactions.map((t) => [
-      t.trade_date,
-      t.type,
-      t.symbol,
-      `"${(t.asset_name || '').replace(/"/g, '""')}"`,
-      t.quantity,
-      t.price,
-      t.fee,
-      `"${(t.notes || '').replace(/"/g, '""')}"`,
+    const headers = ['Date', 'Type', 'Symbol', 'Asset', 'Quantity', 'Price', 'Fee', 'Notes'];
+    const rows = overview.transactions.map((tr) => [
+      tr.trade_date,
+      tr.type,
+      tr.symbol,
+      `"${(tr.asset_name || '').replace(/"/g, '""')}"`,
+      tr.quantity,
+      tr.price,
+      tr.fee,
+      `"${(tr.notes || '').replace(/"/g, '""')}"`,
     ]);
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${overview.portfolio.name.toLowerCase().replace(/\s+/g, '_')}_tranzactii.csv`;
+    a.download = `${overview.portfolio.name.toLowerCase().replace(/\s+/g, '_')}_transactions.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -299,7 +356,7 @@ export default function App() {
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-        Se verifică sesiunea...
+        {t.loadingSession}
       </div>
     );
   }
@@ -314,7 +371,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      {/* Toast notification */}
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border ${
@@ -329,10 +385,10 @@ export default function App() {
 
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2.5">
           {/* Brand + Portfolio selector */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
               <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
                 <TrendingUp className="w-5 h-5 text-emerald-400" />
               </div>
@@ -346,15 +402,15 @@ export default function App() {
 
             <div className="h-6 w-px bg-slate-800 hidden sm:block" />
 
-            <div className="flex items-center gap-1.5 min-w-0">
+            <div className="flex items-center gap-1 min-w-0">
               <select
                 value={activePortfolioId ?? ''}
                 onChange={(e) => setActivePortfolioId(Number(e.target.value))}
-                className="bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5 text-sm font-medium text-white focus:outline-none focus:border-emerald-500 max-w-[165px] sm:max-w-[240px] truncate cursor-pointer"
+                className="bg-slate-900 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-sm font-medium text-white focus:outline-none focus:border-emerald-500 max-w-[145px] sm:max-w-[220px] truncate cursor-pointer"
               >
                 {portfolios.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.is_demo ? '🎮 [DEMO] ' : ''}
+                    {p.is_demo ? '[DEMO] ' : ''}
                     {p.name} ({p.currency})
                   </option>
                 ))}
@@ -362,7 +418,7 @@ export default function App() {
 
               <button
                 type="button"
-                title="Editează portofoliul curent"
+                title={t.editPortfolioTitle}
                 onClick={() => {
                   setEditingPortfolio(activePortfolio);
                   setPortfolioModalOpen(true);
@@ -374,7 +430,7 @@ export default function App() {
 
               <button
                 type="button"
-                title="Creează portofoliu nou"
+                title={t.newPortfolioTitle}
                 onClick={() => {
                   setEditingPortfolio(null);
                   setPortfolioModalOpen(true);
@@ -387,7 +443,7 @@ export default function App() {
               {portfolios.length > 1 && (
                 <button
                   type="button"
-                  title="Șterge portofoliul curent"
+                  title={t.deletePortfolioTitle}
                   onClick={handleDeletePortfolio}
                   className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
                 >
@@ -397,7 +453,7 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right actions */}
+          {/* Right actions + Language + Theme */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -405,7 +461,7 @@ export default function App() {
               className="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-semibold text-amber-300 transition cursor-pointer"
             >
               <Banknote className="w-3.5 h-3.5" />
-              Cont Demo Nou
+              {t.newDemoAccount}
             </button>
 
             <button
@@ -417,7 +473,7 @@ export default function App() {
               <RefreshCw
                 className={`w-3.5 h-3.5 text-cyan-400 ${syncingPrices ? 'animate-spin' : ''}`}
               />
-              Prețuri live
+              {t.livePrices}
             </button>
 
             <button
@@ -427,27 +483,45 @@ export default function App() {
                 setPresetTx({});
                 setTxModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-semibold shadow-lg shadow-emerald-500/20 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>{isDemo ? 'Investește' : 'Tranzacție'}</span>
+              <span>{isDemo ? t.investBtn : t.transactionBtn}</span>
             </button>
 
-            <div className="h-6 w-px bg-slate-800 mx-0.5 hidden sm:block" />
+            {/* Language Toggle EN / RO */}
+            <button
+              type="button"
+              onClick={toggleLang}
+              title={lang === 'ro' ? 'Switch to English' : 'Comută în Română'}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-slate-200 transition cursor-pointer"
+            >
+              <Globe className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{lang.toUpperCase()}</span>
+            </button>
 
-            <div className="hidden xl:flex flex-col text-right leading-tight">
-              <span className="text-xs font-semibold text-white">{user.name}</span>
-              <span className="text-[11px] text-slate-400">{user.email}</span>
-            </div>
+            {/* Theme Toggle Light / Dark */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === 'dark' ? t.lightMode : t.darkMode}
+              className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 transition cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-slate-600" />
+              )}
+            </button>
 
             <button
               type="button"
               onClick={handleLogout}
-              title="Deconectare (Logout)"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-500/15 hover:border-rose-500/40 hover:text-rose-300 border border-slate-800 text-xs font-medium text-slate-300 transition cursor-pointer"
+              title={t.logout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-rose-500/15 hover:border-rose-500/40 hover:text-rose-300 border border-slate-800 text-xs font-medium text-slate-300 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Logout</span>
+              <span className="hidden xl:inline">{t.logout}</span>
             </button>
           </div>
         </div>
@@ -463,7 +537,7 @@ export default function App() {
                 <h1 className="text-xl sm:text-2xl font-bold text-white">{activePortfolio.name}</h1>
                 {isDemo && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                    Mod Demo • Bani Virtuali
+                    {t.demoBadge}
                   </span>
                 )}
               </div>
@@ -480,7 +554,7 @@ export default function App() {
                 className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/35 text-xs font-semibold text-amber-300"
               >
                 <Banknote className="w-3.5 h-3.5" />
-                Cont Demo
+                {t.demoAccountShort}
               </button>
               {overview && overview.transactions.length > 0 && (
                 <>
@@ -499,7 +573,7 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-medium text-slate-300 transition cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-slate-400" />
-                    Export CSV
+                    {t.exportCsv}
                   </button>
                 </>
               )}
@@ -513,7 +587,7 @@ export default function App() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 flex-1 min-w-[260px]">
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-amber-300/80 font-semibold block">
-                  Sold disponibil (Cash)
+                  {t.availableCash}
                 </span>
                 <span className="text-xl sm:text-2xl font-bold text-amber-300">
                   {formatCurrency(summary.cashBalance, currency)}
@@ -521,7 +595,7 @@ export default function App() {
               </div>
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">
-                  Total cont (Active + Cash)
+                  {t.totalAccount}
                 </span>
                 <span className="text-xl sm:text-2xl font-bold text-white">
                   {formatCurrency(summary.totalEquity, currency)}
@@ -529,7 +603,7 @@ export default function App() {
               </div>
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">
-                  Buget virtual inițial
+                  {t.initialBudget}
                 </span>
                 <span className="text-base sm:text-lg font-semibold text-slate-200">
                   {formatCurrency(summary.initialCash, currency)}
@@ -537,7 +611,7 @@ export default function App() {
               </div>
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block">
-                  Performanță cont demo
+                  {t.demoPerformance}
                 </span>
                 <span
                   className={`text-base sm:text-lg font-bold ${
@@ -561,7 +635,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow transition cursor-pointer"
               >
                 <ArrowUpRight className="w-4 h-4" />
-                Cumpără la preț live
+                {t.buyAtLive}
               </button>
               <button
                 type="button"
@@ -569,7 +643,7 @@ export default function App() {
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition cursor-pointer"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
-                Buget / Reset
+                {t.budgetReset}
               </button>
             </div>
           </div>
@@ -588,13 +662,11 @@ export default function App() {
             <div className="max-w-xl mx-auto space-y-1.5">
               <h2 className="text-lg font-bold text-white">
                 {isDemo
-                  ? `Ai ${formatCurrency(summary?.cashBalance || 0, currency)} virtuali pregătiți pentru investiții!`
-                  : 'Portofoliul tău este gol'}
+                  ? t.emptyDemoTitle(formatCurrency(summary?.cashBalance || 0, currency))
+                  : t.emptyStdTitle}
               </h2>
               <p className="text-sm text-slate-400">
-                {isDemo
-                  ? 'Alege orice acțiune BVB România (ex: TLV.RO, H2O.RO, SNP.RO), acțiuni SUA (AAPL, NVDA) sau Crypto (BTC-USD), preia prețul live și investește din bugetul tău virtual.'
-                  : 'Adaugă prima tranzacție, deschide un Cont Demo cu bani virtuali ca să exersezi pe cotații live sau încarcă un portofoliu exemplu.'}
+                {isDemo ? t.emptyDemoDesc : t.emptyStdDesc}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -608,7 +680,7 @@ export default function App() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-semibold shadow-lg shadow-emerald-500/20 transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                {isDemo ? 'Cumpără primul activ (Preț Live)' : 'Adaugă prima tranzacție'}
+                {isDemo ? t.emptyBuyFirst : t.emptyAddFirst}
               </button>
 
               {!isDemo && (
@@ -618,7 +690,7 @@ export default function App() {
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-sm font-semibold transition cursor-pointer"
                 >
                   <Banknote className="w-4 h-4 text-amber-400" />
-                  Mod Demo — Investește bani virtuali
+                  {t.emptyOpenDemo}
                 </button>
               )}
 
@@ -630,10 +702,10 @@ export default function App() {
               >
                 <Sparkles className="w-4 h-4 text-cyan-400" />
                 {seedingDemo
-                  ? 'Se încarcă și se sincronizează...'
+                  ? t.seedingText
                   : currency === 'RON'
-                    ? 'Încarcă exemplu BVB România'
-                    : 'Încarcă portofoliu exemplu'}
+                    ? t.emptySeedBvb
+                    : t.emptySeedStd}
               </button>
             </div>
           </div>
@@ -644,7 +716,7 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                <span>Valoare Active</span>
+                <span>{t.kpiAssetValue}</span>
                 <Wallet className="w-4 h-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-bold text-white tracking-tight">
@@ -652,26 +724,26 @@ export default function App() {
               </div>
               <p className="text-xs text-slate-400 mt-1.5">
                 {summary.holdingsCount}{' '}
-                {summary.holdingsCount === 1 ? 'activ activ' : 'active active'}
+                {summary.holdingsCount === 1 ? t.activeAsset : t.activeAssets}
               </p>
             </div>
 
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                <span>Capital Investit</span>
+                <span>{t.kpiInvested}</span>
                 <PiggyBank className="w-4 h-4 text-cyan-400" />
               </div>
               <div className="text-2xl font-bold text-white tracking-tight">
                 {formatCurrency(summary.totalInvested, currency)}
               </div>
               <p className="text-xs text-slate-400 mt-1.5">
-                Comisioane totale: {formatCurrency(summary.totalFees, currency)}
+                {t.kpiTotalFees}: {formatCurrency(summary.totalFees, currency)}
               </p>
             </div>
 
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                <span>Profit / Pierdere Totală</span>
+                <span>{t.kpiTotalPnl}</span>
                 <BarChart3
                   className={`w-4 h-4 ${
                     summary.totalPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -686,7 +758,7 @@ export default function App() {
                 {formatSignedCurrency(summary.totalPnl, currency)}
               </div>
               <p className="text-xs text-slate-400 mt-1.5">
-                Randament poziții deschise:{' '}
+                {t.kpiOpenReturn}:{' '}
                 <span
                   className={
                     summary.returnPct >= 0
@@ -701,7 +773,7 @@ export default function App() {
 
             <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
               <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                <span>Profit Realizat &amp; Activitate</span>
+                <span>{t.kpiRealizedActivity}</span>
                 <Coins className="w-4 h-4 text-amber-400" />
               </div>
               <div
@@ -712,8 +784,12 @@ export default function App() {
                 {formatSignedCurrency(summary.realizedPnl, currency)}
               </div>
               <div className="flex items-center gap-3 text-xs mt-1.5">
-                <span className="text-emerald-400 font-medium">▲ {summary.buyCount} cumpărări</span>
-                <span className="text-rose-400 font-medium">▼ {summary.sellCount} vânzări</span>
+                <span className="text-emerald-400 font-medium">
+                  ▲ {summary.buyCount} {t.buys}
+                </span>
+                <span className="text-rose-400 font-medium">
+                  ▼ {summary.sellCount} {t.sells}
+                </span>
               </div>
             </div>
           </div>
@@ -731,6 +807,9 @@ export default function App() {
                   isDemo={isDemo}
                   range={range}
                   onRangeChange={setRange}
+                  activeIndicators={activeIndicators}
+                  onOpenIndicators={() => setIndicatorsModalOpen(true)}
+                  onToggleIndicator={toggleIndicator}
                 />
               </div>
               <AllocationChart
@@ -740,7 +819,6 @@ export default function App() {
               />
             </div>
 
-            {/* Per-Asset Evolution with Buy/Sell Markers */}
             <AssetEvolutionChart
               holdings={overview.holdings}
               selectedSymbol={selectedSymbol}
@@ -748,9 +826,9 @@ export default function App() {
               assetData={assetData}
               loading={loadingAsset}
               currency={currency}
-              onEditPrice={(sym, curPrice) =>
-                setPriceModal({ open: true, symbol: sym, price: curPrice })
-              }
+              activeIndicators={activeIndicators}
+              onOpenIndicators={() => setIndicatorsModalOpen(true)}
+              onToggleIndicator={toggleIndicator}
             />
 
             {/* Holdings & Transactions Tabs */}
@@ -766,7 +844,7 @@ export default function App() {
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    Dețineri ({overview.holdings.length})
+                    {t.holdingsTab} ({overview.holdings.length})
                   </button>
                   <button
                     type="button"
@@ -777,7 +855,7 @@ export default function App() {
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    Istoric Tranzacții ({overview.transactions.length})
+                    {t.transactionsTab} ({overview.transactions.length})
                   </button>
                 </div>
 
@@ -789,7 +867,7 @@ export default function App() {
                         type="text"
                         value={txSearch}
                         onChange={(e) => setTxSearch(e.target.value)}
-                        placeholder="Caută simbol / notă..."
+                        placeholder={t.searchTxPlaceholder}
                         className="pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
                       />
                     </div>
@@ -805,7 +883,7 @@ export default function App() {
                               : 'text-slate-400 hover:text-slate-200'
                           }`}
                         >
-                          {f === 'ALL' ? 'Toate' : f === 'BUY' ? '▲ Cumpărări' : '▼ Vânzări'}
+                          {f === 'ALL' ? t.all : f === 'BUY' ? `▲ ${t.buy}` : `▼ ${t.sell}`}
                         </button>
                       ))}
                     </div>
@@ -818,15 +896,15 @@ export default function App() {
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-slate-800/80 text-xs text-slate-400 uppercase tracking-wider">
-                        <th className="py-3.5 px-5">Activ</th>
-                        <th className="py-3.5 px-4 text-right">Cantitate</th>
-                        <th className="py-3.5 px-4 text-right">Preț mediu</th>
-                        <th className="py-3.5 px-4 text-right">Preț curent</th>
-                        <th className="py-3.5 px-4 text-right">Valoare</th>
-                        <th className="py-3.5 px-4 text-right">P&amp;L Nerealizat</th>
-                        <th className="py-3.5 px-4 text-right">P&amp;L Realizat</th>
-                        <th className="py-3.5 px-4 text-right">Pondere</th>
-                        <th className="py-3.5 px-5 text-right">Acțiuni</th>
+                        <th className="py-3.5 px-5">{t.colAsset}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colQty}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colAvgPrice}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colCurrentPrice}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colValue}</th>
+                        <th className="py-3.5 px-4 text-right">{t.unrealizedPnl}</th>
+                        <th className="py-3.5 px-4 text-right">{t.realizedPnl}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colWeight}</th>
+                        <th className="py-3.5 px-5 text-right">{t.colActions}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
@@ -850,7 +928,7 @@ export default function App() {
                                 )}
                                 {!h.isOpen && (
                                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
-                                    Închis
+                                    {t.closed}
                                   </span>
                                 )}
                               </div>
@@ -862,25 +940,8 @@ export default function App() {
                             <td className="py-3.5 px-4 text-right font-mono text-slate-300">
                               {h.isOpen ? formatCurrency(h.avgBuyPrice, currency) : '—'}
                             </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <div className="inline-flex items-center gap-1.5 font-mono text-cyan-300">
-                                {formatCurrency(h.currentPrice, currency)}
-                                <button
-                                  type="button"
-                                  title="Modifică preț curent"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setPriceModal({
-                                      open: true,
-                                      symbol: h.symbol,
-                                      price: h.currentPrice,
-                                    });
-                                  }}
-                                  className="p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
-                                >
-                                  <PencilLine className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                            <td className="py-3.5 px-4 text-right font-mono text-cyan-300">
+                              {formatCurrency(h.currentPrice, currency)}
                             </td>
                             <td className="py-3.5 px-4 text-right font-semibold text-white">
                               {formatCurrency(h.marketValue, currency)}
@@ -967,15 +1028,15 @@ export default function App() {
                   <table className="w-full text-left border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-slate-800/80 text-xs text-slate-400 uppercase tracking-wider">
-                        <th className="py-3.5 px-5">Data</th>
-                        <th className="py-3.5 px-4">Tip</th>
-                        <th className="py-3.5 px-4">Activ</th>
-                        <th className="py-3.5 px-4 text-right">Cantitate</th>
-                        <th className="py-3.5 px-4 text-right">Preț execuție</th>
-                        <th className="py-3.5 px-4 text-right">Comision</th>
-                        <th className="py-3.5 px-4 text-right">Total</th>
-                        <th className="py-3.5 px-4">Notițe</th>
-                        <th className="py-3.5 px-5 text-right">Acțiuni</th>
+                        <th className="py-3.5 px-5">{t.colDate}</th>
+                        <th className="py-3.5 px-4">{t.colType}</th>
+                        <th className="py-3.5 px-4">{t.colAsset}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colQty}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colExecPrice}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colFee}</th>
+                        <th className="py-3.5 px-4 text-right">{t.colTotal}</th>
+                        <th className="py-3.5 px-4">{t.colNotes}</th>
+                        <th className="py-3.5 px-5 text-right">{t.colActions}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/60">
@@ -1000,7 +1061,7 @@ export default function App() {
                                 ) : (
                                   <ArrowDownRight className="w-3.5 h-3.5" />
                                 )}
-                                {isBuy ? 'Cumpărare' : 'Vânzare'}
+                                {isBuy ? t.buy : t.sell}
                               </span>
                             </td>
                             <td className="py-3.5 px-4">
@@ -1026,7 +1087,7 @@ export default function App() {
                               <div className="inline-flex items-center gap-1">
                                 <button
                                   type="button"
-                                  title="Editează tranzacția"
+                                  title={t.editTxTooltip}
                                   onClick={() => {
                                     setEditingTx(tx);
                                     setPresetTx({});
@@ -1038,7 +1099,7 @@ export default function App() {
                                 </button>
                                 <button
                                   type="button"
-                                  title="Șterge tranzacția"
+                                  title={t.deleteTxTooltip}
                                   onClick={() => handleDeleteTransaction(tx)}
                                   className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition cursor-pointer"
                                 >
@@ -1052,7 +1113,7 @@ export default function App() {
                       {filteredTransactions.length === 0 && (
                         <tr>
                           <td colSpan={9} className="py-8 text-center text-sm text-slate-500">
-                            Nicio tranzacție nu corespunde filtrului selectat.
+                            {t.noTxMatch}
                           </td>
                         </tr>
                       )}
@@ -1082,7 +1143,13 @@ export default function App() {
           onSaved={async () => {
             showToast(
               'success',
-              editingTx ? 'Tranzacția a fost actualizată.' : 'Tranzacția a fost executată.'
+              lang === 'en'
+                ? editingTx
+                  ? 'Transaction updated.'
+                  : 'Transaction executed.'
+                : editingTx
+                  ? 'Tranzacția a fost actualizată.'
+                  : 'Tranzacția a fost executată.'
             );
             await loadPortfolios(activePortfolioId);
             await loadOverview();
@@ -1098,9 +1165,13 @@ export default function App() {
         onSaved={async (saved) => {
           showToast(
             'success',
-            editingPortfolio
-              ? `Portofoliul „${saved.name}” a fost actualizat.`
-              : `Portofoliul „${saved.name}” a fost creat.`
+            lang === 'en'
+              ? editingPortfolio
+                ? `Portfolio "${saved.name}" updated.`
+                : `Portfolio "${saved.name}" created.`
+              : editingPortfolio
+                ? `Portofoliul „${saved.name}” a fost actualizat.`
+                : `Portofoliul „${saved.name}” a fost creat.`
           );
           await loadPortfolios(saved.id);
         }}
@@ -1118,17 +1189,12 @@ export default function App() {
         }}
       />
 
-      <PriceModal
-        open={priceModal.open}
-        symbol={priceModal.symbol}
-        currentPrice={priceModal.price}
-        currency={currency}
-        onClose={() => setPriceModal((p) => ({ ...p, open: false }))}
-        onSaved={async () => {
-          showToast('success', `Prețul pentru ${priceModal.symbol} a fost actualizat.`);
-          await loadOverview();
-          await loadAsset();
-        }}
+      <IndicatorsModal
+        open={indicatorsModalOpen}
+        activeIndicators={activeIndicators}
+        onToggle={toggleIndicator}
+        onApplyPreset={(ids) => setActiveIndicators(ids)}
+        onClose={() => setIndicatorsModalOpen(false)}
       />
     </div>
   );
