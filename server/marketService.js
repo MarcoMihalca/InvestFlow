@@ -82,12 +82,12 @@ export function lookupAssetName(symbol) {
   return found ? found.name : norm;
 }
 
-export async function fetchYahooHistory(symbol, range = '2y') {
+export async function fetchYahooHistory(symbol, range = '5y') {
   const norm = normalizeSymbol(symbol);
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(norm)}?range=${encodeURIComponent(range)}&interval=1d`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
     const response = await fetch(url, {
@@ -115,8 +115,8 @@ export async function fetchYahooHistory(symbol, range = '2y') {
       INSERT INTO price_history (symbol, price_date, close_price, source, updated_at)
       VALUES (?, ?, ?, 'live', datetime('now'))
       ON CONFLICT(symbol, price_date) DO UPDATE SET
-        close_price = CASE WHEN price_history.source = 'manual' THEN price_history.close_price ELSE excluded.close_price END,
-        source = CASE WHEN price_history.source = 'manual' THEN 'manual' ELSE 'live' END,
+        close_price = excluded.close_price,
+        source = 'live',
         updated_at = datetime('now')
     `);
 
@@ -175,13 +175,21 @@ export async function ensureFreshSymbolHistory(symbol) {
     )
     .get(norm);
 
-  if (existing && existing.cnt >= 15 && existing.last_updated) {
+  if (existing && existing.cnt >= 200 && existing.last_updated) {
     const ageMs = Date.now() - new Date(existing.last_updated + 'Z').getTime();
     if (ageMs < 6 * 60 * 60 * 1000) {
       return { ok: true, cached: true };
     }
   }
-  return fetchYahooHistory(norm, '2y');
+  return fetchYahooHistory(norm, '5y');
+}
+
+export function getEarliestStoredPriceDate(symbol) {
+  const norm = normalizeSymbol(symbol);
+  const row = db
+    .prepare('SELECT MIN(price_date) AS min_date FROM price_history WHERE symbol = ?')
+    .get(norm);
+  return row?.min_date || null;
 }
 
 export function setManualPrice(symbol, priceDate, closePrice) {

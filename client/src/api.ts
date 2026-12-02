@@ -102,7 +102,6 @@ export const api = {
       type: TransactionType;
       quantity: number;
       price: number;
-      fee: number;
       trade_date: string;
       notes: string;
     }
@@ -120,7 +119,6 @@ export const api = {
       type: TransactionType;
       quantity: number;
       price: number;
-      fee: number;
       trade_date: string;
       notes: string;
     }
@@ -144,14 +142,6 @@ export const api = {
     request<{ synced: Array<{ symbol: string; ok: boolean; count: number; error?: string }> }>(
       `/api/portfolios/${portfolioId}/sync-prices`,
       { method: 'POST' }
-    ),
-  setManualPrice: (payload: { symbol: string; price: number; date?: string }) =>
-    request<{ price: { symbol: string; price_date: string; close_price: number } }>(
-      '/api/prices/manual',
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
     ),
   searchSymbols: (q = '') =>
     request<{ symbols: SymbolSuggestion[] }>(

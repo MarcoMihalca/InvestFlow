@@ -2,6 +2,7 @@ import {
   buildPriceMapForSymbol,
   enumerateDates,
   formatDateISO,
+  getEarliestStoredPriceDate,
   lookupAssetName,
   normalizeSymbol,
   parseDateISO,
@@ -9,6 +10,13 @@ import {
 } from './marketService.js';
 
 const EPS = 1e-8;
+export const BROKER_FEE_RATE = 0.0015; // 0.15% automatic broker commission
+
+export function calculateAutoFee(quantity, price) {
+  const gross = Number(quantity) * Number(price);
+  if (!Number.isFinite(gross) || gross <= 0) return 0;
+  return Number((gross * BROKER_FEE_RATE).toFixed(2));
+}
 
 export function sortTransactionsChronologically(transactions) {
   return [...transactions].sort((a, b) => {
@@ -379,9 +387,21 @@ export function computeAssetEvolution(rawTransactions, rawSymbol, range = 'ALL')
   const latestTxDate = symTxs[symTxs.length - 1].trade_date;
   const effectiveEnd = latestTxDate > endISO ? latestTxDate : endISO;
 
-  const startDt = parseDateISO(firstTxDate);
-  startDt.setUTCDate(startDt.getUTCDate() - 10);
-  const chartStart = formatDateISO(startDt);
+  // Pull deep market history (at least 180 days back, or up to 1-5y from Yahoo Finance)
+  const sixMonthsBeforeEnd = parseDateISO(effectiveEnd);
+  sixMonthsBeforeEnd.setUTCDate(sixMonthsBeforeEnd.getUTCDate() - 180);
+  const minWindowISO = formatDateISO(sixMonthsBeforeEnd);
+
+  const earliestStored = getEarliestStoredPriceDate(sym);
+  let chartStart = firstTxDate < minWindowISO ? firstTxDate : minWindowISO;
+  if (earliestStored && earliestStored < chartStart) {
+    // Cap ALL view at 2 years before end if no earlier tx, or full history back to firstTxDate
+    const twoYearsBeforeEnd = parseDateISO(effectiveEnd);
+    twoYearsBeforeEnd.setUTCFullYear(twoYearsBeforeEnd.getUTCFullYear() - 2);
+    const twoYearsISO = formatDateISO(twoYearsBeforeEnd);
+    const desiredStart = firstTxDate < twoYearsISO ? firstTxDate : twoYearsISO;
+    chartStart = earliestStored > desiredStart ? earliestStored : desiredStart;
+  }
 
   const { priceMap, source } = buildPriceMapForSymbol(sym, chartStart, effectiveEnd, symTxs);
   const allDates = enumerateDates(chartStart, effectiveEnd);

@@ -8,10 +8,9 @@ import {
   formatDateISO,
   lookupAssetName,
   normalizeSymbol,
-  setManualPrice,
-  todayISO,
 } from '../marketService.js';
 import {
+  calculateAutoFee,
   computeAssetEvolution,
   computePortfolioOverview,
   validateTransactionsChronologically,
@@ -62,14 +61,14 @@ portfolioRouter.get('/market/symbols', (req, res) => {
   return res.json({ symbols: filtered });
 });
 
-// Live market quote via Yahoo Finance (also caches history for charts)
+// Live market quote via Yahoo Finance (also caches 5y history for charts)
 portfolioRouter.get('/market/quote/:symbol', async (req, res) => {
   const symbol = normalizeSymbol(req.params.symbol);
   if (!symbol || !/^[A-Z0-9._-]{1,16}$/.test(symbol)) {
     return res.status(400).json({ error: 'Simbol invalid.' });
   }
 
-  const live = await fetchYahooHistory(symbol, '1y');
+  const live = await fetchYahooHistory(symbol, '5y');
   if (live.ok && live.latestPrice) {
     return res.json({
       symbol,
@@ -81,45 +80,9 @@ portfolioRouter.get('/market/quote/:symbol', async (req, res) => {
     });
   }
 
-  const known = POPULAR_SYMBOLS.find((p) => p.symbol === symbol);
-  if (known) {
-    return res.json({
-      symbol,
-      price: known.fallbackPrice,
-      currency: null,
-      exchange: known.category,
-      name: known.name,
-      source: 'fallback',
-    });
-  }
-
   return res.status(404).json({
-    error: `Nu am găsit cotația live pentru ${symbol}. Poți introduce prețul manual.`,
+    error: `Nu am găsit cotația live Yahoo Finance pentru ${symbol}. Verifică simbolul (ex: TLV.RO, AAPL, BTC-USD).`,
   });
-});
-
-// Set manual price for a symbol
-portfolioRouter.post('/prices/manual', (req, res) => {
-  try {
-    const symbol = normalizeSymbol(req.body?.symbol);
-    const price = Number(req.body?.price);
-    const date = req.body?.date ? String(req.body.date) : todayISO();
-
-    if (!symbol || !/^[A-Z0-9._-]{1,16}$/.test(symbol)) {
-      return res.status(400).json({ error: 'Simbol invalid.' });
-    }
-    if (!Number.isFinite(price) || price <= 0) {
-      return res.status(400).json({ error: 'Prețul trebuie să fie un număr pozitiv.' });
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ error: 'Formatul datei trebuie să fie YYYY-MM-DD.' });
-    }
-
-    const updated = setManualPrice(symbol, date, price);
-    return res.json({ price: updated });
-  } catch (err) {
-    return res.status(400).json({ error: err.message || 'Eroare la salvarea prețului.' });
-  }
 });
 
 // List user portfolios
@@ -329,8 +292,8 @@ portfolioRouter.delete('/portfolios/:id', (req, res) => {
   return res.json({ ok: true });
 });
 
-// Portfolio overview + evolution + markers
-portfolioRouter.get('/portfolios/:id/overview', (req, res) => {
+// Portfolio overview + evolution + markers (auto-ensures live Yahoo Finance history)
+portfolioRouter.get('/portfolios/:id/overview', async (req, res) => {
   const portfolio = getOwnedPortfolio(Number(req.params.id), req.user.id);
   if (!portfolio) {
     return res.status(404).json({ error: 'Portofoliul nu a fost găsit.' });
@@ -338,12 +301,17 @@ portfolioRouter.get('/portfolios/:id/overview', (req, res) => {
 
   const range = String(req.query.range || 'ALL').toUpperCase();
   const txs = getPortfolioTransactions(portfolio.id);
+  const uniqueSymbols = [...new Set(txs.map((t) => normalizeSymbol(t.symbol)))];
+  if (uniqueSymbols.length > 0) {
+    await Promise.all(uniqueSymbols.map((s) => ensureFreshSymbolHistory(s).catch(() => null)));
+  }
+
   const overview = computePortfolioOverview(portfolio, txs, range);
   return res.json(overview);
 });
 
 // Per-asset evolution + buy/sell markers
-portfolioRouter.get('/portfolios/:id/asset/:symbol', (req, res) => {
+portfolioRouter.get('/portfolios/:id/asset/:symbol', async (req, res) => {
   const portfolio = getOwnedPortfolio(Number(req.params.id), req.user.id);
   if (!portfolio) {
     return res.status(404).json({ error: 'Portofoliul nu a fost găsit.' });
@@ -352,6 +320,8 @@ portfolioRouter.get('/portfolios/:id/asset/:symbol', (req, res) => {
   const symbol = normalizeSymbol(req.params.symbol);
   const range = String(req.query.range || 'ALL').toUpperCase();
   const txs = getPortfolioTransactions(portfolio.id);
+
+  await ensureFreshSymbolHistory(symbol).catch(() => null);
 
   const data = computeAssetEvolution(txs, symbol, range);
   if (!data) {
@@ -372,7 +342,7 @@ portfolioRouter.post('/portfolios/:id/transactions', async (req, res) => {
   const type = String(req.body?.type || '').toUpperCase();
   const quantity = Number(req.body?.quantity);
   const price = Number(req.body?.price);
-  const fee = Number(req.body?.fee || 0);
+  const fee = calculateAutoFee(quantity, price);
   const tradeDate = String(req.body?.trade_date || '').trim();
   const notes = String(req.body?.notes || '').trim();
 
@@ -457,7 +427,7 @@ portfolioRouter.put('/portfolios/:id/transactions/:txId', (req, res) => {
   const type = String(req.body?.type ?? currentTx.type).toUpperCase();
   const quantity = Number(req.body?.quantity ?? currentTx.quantity);
   const price = Number(req.body?.price ?? currentTx.price);
-  const fee = Number(req.body?.fee ?? currentTx.fee);
+  const fee = calculateAutoFee(quantity, price);
   const tradeDate = String(req.body?.trade_date ?? currentTx.trade_date).trim();
   const notes = String(req.body?.notes ?? currentTx.notes).trim();
 
@@ -559,7 +529,7 @@ portfolioRouter.post('/portfolios/:id/sync-prices', async (req, res) => {
 
   const results = [];
   for (const sym of symbols) {
-    const r = await fetchYahooHistory(sym, '2y');
+    const r = await fetchYahooHistory(sym, '5y');
     results.push({ symbol: sym, ...r });
   }
 
@@ -643,7 +613,7 @@ portfolioRouter.post('/portfolios/:id/seed-demo', async (req, res) => {
   // Immediately pull real live Yahoo Finance history for all seeded symbols
   if (outcome.inserted > 0) {
     const uniqueSymbols = [...new Set(demoRows.map((r) => r[0]))];
-    await Promise.all(uniqueSymbols.map((s) => fetchYahooHistory(s, '2y').catch(() => null)));
+    await Promise.all(uniqueSymbols.map((s) => fetchYahooHistory(s, '5y').catch(() => null)));
   }
 
   return res.status(201).json(outcome);
