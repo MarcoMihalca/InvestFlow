@@ -3,6 +3,7 @@ import { Doughnut } from 'react-chartjs-2';
 import type { ChartData, ChartOptions } from 'chart.js';
 import type { AllocationItem } from '../types';
 import { formatCurrency } from '../utils/format';
+import { usePreferences } from '../context/PreferencesContext';
 
 interface Props {
   allocation: AllocationItem[];
@@ -24,6 +25,9 @@ const COLORS = [
 ];
 
 export function AllocationChart({ allocation, currency, onSelectSymbol }: Props) {
+  const { theme, t } = usePreferences();
+  const isLight = theme === 'light';
+
   const data: ChartData<'doughnut'> = useMemo(
     () => ({
       labels: allocation.map((a) => a.symbol),
@@ -31,13 +35,13 @@ export function AllocationChart({ allocation, currency, onSelectSymbol }: Props)
         {
           data: allocation.map((a) => a.value),
           backgroundColor: allocation.map((_, i) => COLORS[i % COLORS.length]),
-          borderColor: '#0f172a',
+          borderColor: isLight ? '#ffffff' : '#0f172a',
           borderWidth: 2,
           hoverOffset: 6,
         },
       ],
     }),
-    [allocation]
+    [allocation, isLight]
   );
 
   const options: ChartOptions<'doughnut'> = useMemo(
@@ -48,8 +52,10 @@ export function AllocationChart({ allocation, currency, onSelectSymbol }: Props)
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: 'rgba(15, 23, 42, 0.96)',
-          borderColor: '#334155',
+          backgroundColor: isLight ? 'rgba(255, 255, 255, 0.97)' : 'rgba(15, 23, 42, 0.96)',
+          titleColor: isLight ? '#0f172a' : '#f8fafc',
+          bodyColor: isLight ? '#334155' : '#cbd5e1',
+          borderColor: isLight ? '#cbd5e1' : '#334155',
           borderWidth: 1,
           padding: 10,
           cornerRadius: 8,
@@ -63,19 +69,19 @@ export function AllocationChart({ allocation, currency, onSelectSymbol }: Props)
         },
       },
     }),
-    [allocation, currency]
+    [allocation, currency, isLight]
   );
 
   return (
     <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col">
       <div className="mb-4">
-        <h2 className="text-base font-semibold text-white">Alocare Portofoliu</h2>
-        <p className="text-xs text-slate-400 mt-0.5">Distribuția valorii curente pe active</p>
+        <h2 className="text-base font-semibold text-white">{t.allocationTitle}</h2>
+        <p className="text-xs text-slate-400 mt-0.5">{t.allocationDesc}</p>
       </div>
 
       {allocation.length === 0 ? (
         <div className="flex-1 min-h-60 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-800 rounded-xl">
-          Nu există poziții active.
+          {t.noActivePositions}
         </div>
       ) : (
         <div className="flex-1 flex flex-col justify-between gap-4">

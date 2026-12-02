@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { X, Banknote, Briefcase } from 'lucide-react';
 import { api } from '../api';
 import type { Portfolio } from '../types';
+import { usePreferences } from '../context/PreferencesContext';
 
 interface Props {
   open: boolean;
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Props) {
+  const { t } = usePreferences();
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<'USD' | 'EUR' | 'RON' | 'GBP'>('USD');
   const [description, setDescription] = useState('');
@@ -57,7 +59,7 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
       onSaved(res.portfolio);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eroare la salvarea portofoliului.');
+      setError(err instanceof Error ? err.message : 'Error');
     } finally {
       setSaving(false);
     }
@@ -68,7 +70,7 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800">
           <h3 className="text-base font-bold text-white">
-            {editingPortfolio ? 'Editează portofoliul' : 'Portofoliu nou'}
+            {editingPortfolio ? t.portEditTitle : t.portNewTitle}
           </h3>
           <button
             type="button"
@@ -86,7 +88,6 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
             </div>
           )}
 
-          {/* Standard vs Mod Demo switch */}
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
             <button
               type="button"
@@ -95,7 +96,7 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
                 !isDemo ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Briefcase className="w-3.5 h-3.5" /> Portofoliu Standard
+              <Briefcase className="w-3.5 h-3.5" /> {t.stdPortfolio}
             </button>
             <button
               type="button"
@@ -104,13 +105,13 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
                 isDemo ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Banknote className="w-3.5 h-3.5" /> Mod Demo (Buget)
+              <Banknote className="w-3.5 h-3.5" /> {t.demoModeBudget}
             </button>
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
-              Nume portofoliu *
+              {t.portNameLabel}
             </label>
             <input
               type="text"
@@ -119,14 +120,16 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
               maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={isDemo ? 'Ex: Cont Demo BVB' : 'Ex: Portofoliu Acțiuni SUA / BVB'}
+              placeholder={isDemo ? 'Demo BVB / US' : 'US Stocks / BVB'}
               className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Monedă bază</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                {t.baseCurrency}
+              </label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value as Portfolio['currency'])}
@@ -142,7 +145,7 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
             {isDemo && (
               <div>
                 <label className="block text-xs font-medium text-amber-300 mb-1">
-                  Buget virtual ({currency}) *
+                  {t.virtualBudgetLabel} ({currency}) *
                 </label>
                 <input
                   type="number"
@@ -159,13 +162,13 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
-              Descriere (opțional)
+              {t.descOptional}
             </label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Strategie, obiectiv de investiții..."
+              placeholder={t.descPlaceholder}
               className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 resize-none"
             />
           </div>
@@ -176,14 +179,14 @@ export function PortfolioModal({ open, editingPortfolio, onClose, onSaved }: Pro
               onClick={onClose}
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 font-medium cursor-pointer"
             >
-              Anulează
+              {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
               className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-semibold transition cursor-pointer disabled:opacity-50"
             >
-              {saving ? 'Se salvează...' : editingPortfolio ? 'Actualizează' : 'Creează portofoliu'}
+              {saving ? t.saving : editingPortfolio ? t.updateBtn : t.createPortBtn}
             </button>
           </div>
         </form>

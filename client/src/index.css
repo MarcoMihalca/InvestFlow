@@ -5,6 +5,7 @@
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: #020617;
     color: #f1f5f9;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   ::-webkit-scrollbar {
@@ -21,4 +22,176 @@
   ::-webkit-scrollbar-thumb:hover {
     background: #475569;
   }
+}
+
+/* ============================================================================
+   CRISP WHITE / LIGHT THEME OVERRIDES
+   ============================================================================ */
+html[data-theme='light'] body {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+html[data-theme='light'] ::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+html[data-theme='light'] ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+html[data-theme='light'] ::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Surfaces */
+html[data-theme='light'] .bg-slate-950,
+html[data-theme='light'] .bg-slate-950\/90,
+html[data-theme='light'] .bg-slate-950\/80,
+html[data-theme='light'] .bg-slate-950\/75,
+html[data-theme='light'] .bg-slate-950\/70,
+html[data-theme='light'] .bg-slate-950\/60,
+html[data-theme='light'] .bg-slate-950\/50,
+html[data-theme='light'] .bg-slate-950\/40 {
+  background-color: #f1f5f9 !important;
+}
+
+/* Modal backdrops stay dimmed in light mode */
+html[data-theme='light'] .fixed.inset-0.bg-slate-950\/80,
+html[data-theme='light'] .fixed.inset-0.bg-slate-950\/75 {
+  background-color: rgba(15, 23, 42, 0.45) !important;
+}
+
+/* Sticky top header */
+html[data-theme='light'] header.bg-slate-950\/90 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* Main page shell */
+html[data-theme='light'] .min-h-screen.bg-slate-950 {
+  background-color: #f8fafc !important;
+}
+
+/* Cards & modals */
+html[data-theme='light'] .bg-slate-900,
+html[data-theme='light'] .bg-slate-900\/90,
+html[data-theme='light'] .bg-slate-900\/80,
+html[data-theme='light'] .bg-slate-900\/70 {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme='light'] .bg-slate-800,
+html[data-theme='light'] .bg-slate-800\/80,
+html[data-theme='light'] .bg-slate-800\/70,
+html[data-theme='light'] .bg-slate-800\/40 {
+  background-color: #f1f5f9 !important;
+}
+
+html[data-theme='light'] .hover\:bg-slate-800:hover,
+html[data-theme='light'] .hover\:bg-slate-800\/70:hover,
+html[data-theme='light'] .hover\:bg-slate-800\/50:hover,
+html[data-theme='light'] .hover\:bg-slate-800\/40:hover,
+html[data-theme='light'] .hover\:bg-slate-700:hover {
+  background-color: #e2e8f0 !important;
+}
+
+/* Gradients */
+html[data-theme='light'] .from-slate-900 {
+  --tw-gradient-from: #ffffff !important;
+  --tw-gradient-via: #f8fafc !important;
+}
+html[data-theme='light'] .via-slate-950,
+html[data-theme='light'] .via-slate-900 {
+  --tw-gradient-via: #f8fafc !important;
+}
+html[data-theme='light'] .to-emerald-950\/40,
+html[data-theme='light'] .to-emerald-950\/30 {
+  --tw-gradient-to: #ecfdf5 !important;
+}
+
+/* Borders & Dividers */
+html[data-theme='light'] .border-slate-800,
+html[data-theme='light'] .border-slate-800\/80,
+html[data-theme='light'] .border-slate-800\/70,
+html[data-theme='light'] .border-slate-700,
+html[data-theme='light'] .border-slate-700\/80 {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme='light'] .divide-slate-800\/60 > :not(:first-child) {
+  border-color: #e2e8f0 !important;
+}
+
+/* Inputs & Selects */
+html[data-theme='light'] input.bg-slate-950,
+html[data-theme='light'] select.bg-slate-950,
+html[data-theme='light'] select.bg-slate-900,
+html[data-theme='light'] textarea.bg-slate-950 {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+/* Text Ink */
+html[data-theme='light'] .text-white {
+  color: #0f172a !important;
+}
+/* Keep white text on solid colored buttons */
+html[data-theme='light'] .bg-rose-500.text-white,
+html[data-theme='light'] .bg-rose-500 .text-white {
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] .text-slate-100,
+html[data-theme='light'] .text-slate-200 {
+  color: #1e293b !important;
+}
+html[data-theme='light'] .text-slate-300 {
+  color: #334155 !important;
+}
+html[data-theme='light'] .text-slate-400 {
+  color: #64748b !important;
+}
+html[data-theme='light'] .text-slate-500 {
+  color: #64748b !important;
+}
+html[data-theme='light'] .hover\:text-white:hover,
+html[data-theme='light'] .hover\:text-slate-200:hover {
+  color: #0f172a !important;
+}
+
+/* Accent text contrast tuning for white backgrounds */
+html[data-theme='light'] .text-emerald-300,
+html[data-theme='light'] .text-emerald-400 {
+  color: #059669 !important;
+}
+html[data-theme='light'] .text-rose-300,
+html[data-theme='light'] .text-rose-400 {
+  color: #e11d48 !important;
+}
+html[data-theme='light'] .text-amber-200,
+html[data-theme='light'] .text-amber-300,
+html[data-theme='light'] .text-amber-300\/80 {
+  color: #b45309 !important;
+}
+html[data-theme='light'] .text-cyan-200,
+html[data-theme='light'] .text-cyan-300,
+html[data-theme='light'] .text-cyan-400 {
+  color: #0284c7 !important;
+}
+html[data-theme='light'] .text-purple-200,
+html[data-theme='light'] .text-purple-300 {
+  color: #7e22ce !important;
+}
+html[data-theme='light'] .text-sky-300 {
+  color: #0284c7 !important;
+}
+
+/* Toasts in light mode */
+html[data-theme='light'] .bg-emerald-950\/95 {
+  background-color: #ecfdf5 !important;
+  color: #065f46 !important;
+}
+html[data-theme='light'] .bg-rose-950\/95 {
+  background-color: #fff1f2 !important;
+  color: #9f1239 !important;
 }

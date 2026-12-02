@@ -3,6 +3,7 @@ import { X, ArrowUpRight, ArrowDownRight, Radio, Banknote } from 'lucide-react';
 import { api } from '../api';
 import type { Holding, LiveQuote, SymbolSuggestion, Transaction, TransactionType } from '../types';
 import { formatCurrency, formatQty } from '../utils/format';
+import { usePreferences } from '../context/PreferencesContext';
 
 interface Props {
   open: boolean;
@@ -33,12 +34,12 @@ export function TransactionModal({
   onClose,
   onSaved,
 }: Props) {
+  const { t } = usePreferences();
   const [type, setType] = useState<TransactionType>('BUY');
   const [symbol, setSymbol] = useState('');
   const [assetName, setAssetName] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
-  const [fee, setFee] = useState('0');
   const [tradeDate, setTradeDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState('');
   const [suggestions, setSuggestions] = useState<SymbolSuggestion[]>([]);
@@ -74,7 +75,6 @@ export function TransactionModal({
       setAssetName(editingTx.asset_name);
       setQuantity(String(editingTx.quantity));
       setPrice(String(editingTx.price));
-      setFee(String(editingTx.fee));
       setTradeDate(editingTx.trade_date);
       setNotes(editingTx.notes);
     } else {
@@ -83,12 +83,9 @@ export function TransactionModal({
       setAssetName(presetAssetName || '');
       setQuantity('');
       setPrice('');
-      setFee('0');
       setTradeDate(new Date().toISOString().slice(0, 10));
       setNotes('');
-      if (presetSymbol) {
-        fetchLivePriceFor(presetSymbol);
-      }
+      if (presetSymbol) fetchLivePriceFor(presetSymbol);
     }
   }, [open, editingTx, presetSymbol, presetAssetName, presetType]);
 
@@ -109,18 +106,17 @@ export function TransactionModal({
 
   const numQty = Number(quantity) || 0;
   const numPrice = Number(price) || 0;
-  const numFee = Number(fee) || 0;
   const grossTotal = numQty * numPrice;
-  const totalWithFee = type === 'BUY' ? grossTotal + numFee : Math.max(0, grossTotal - numFee);
+  const autoFee = grossTotal > 0 ? Number((grossTotal * 0.0015).toFixed(2)) : 0;
+  const totalWithFee = type === 'BUY' ? grossTotal + autoFee : Math.max(0, grossTotal - autoFee);
 
-  const cashAfter =
-    type === 'BUY' ? availableCash - totalWithFee : availableCash + totalWithFee;
+  const cashAfter = type === 'BUY' ? availableCash - totalWithFee : availableCash + totalWithFee;
   const insufficientDemoFunds = isDemo && !editingTx && type === 'BUY' && cashAfter < -0.01;
 
   function applyQuickPercent(pct: number) {
     if (type === 'BUY') {
       if (numPrice <= 0 || availableCash <= 0) return;
-      const budget = Math.max(0, availableCash * pct - numFee);
+      const budget = Math.max(0, (availableCash * pct) / 1.0015);
       const rawQty = budget / numPrice;
       const isCrypto = symbol.includes('-USD');
       const rounded = isCrypto ? Number(rawQty.toFixed(5)) : Math.floor(rawQty * 100) / 100;
@@ -144,7 +140,6 @@ export function TransactionModal({
         type,
         quantity: Number(quantity),
         price: Number(price),
-        fee: Number(fee) || 0,
         trade_date: tradeDate,
         notes: notes.trim(),
       };
@@ -156,7 +151,7 @@ export function TransactionModal({
       onSaved();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eroare la salvarea tranzacției.');
+      setError(err instanceof Error ? err.message : 'Error');
     } finally {
       setSaving(false);
     }
@@ -168,16 +163,12 @@ export function TransactionModal({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 shrink-0">
           <div>
             <h3 className="text-base font-bold text-white">
-              {editingTx
-                ? 'Editează tranzacția'
-                : isDemo
-                  ? 'Ordin Demo (Buget Virtual)'
-                  : 'Adaugă tranzacție nouă'}
+              {editingTx ? t.txEditTitle : isDemo ? t.txDemoTitle : t.txNewTitle}
             </h3>
             {isDemo && !editingTx && (
               <p className="text-xs text-amber-300 flex items-center gap-1 mt-0.5">
                 <Banknote className="w-3.5 h-3.5" />
-                Sold disponibil: <strong>{formatCurrency(availableCash, currency)}</strong>
+                {t.availableCash}: <strong>{formatCurrency(availableCash, currency)}</strong>
               </p>
             )}
           </div>
@@ -191,7 +182,6 @@ export function TransactionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
-          {/* BUY / SELL toggle */}
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
             <button
               type="button"
@@ -202,7 +192,7 @@ export function TransactionModal({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ArrowUpRight className="w-4 h-4" /> Cumpărare (▲)
+              <ArrowUpRight className="w-4 h-4" /> {t.buy} (▲)
             </button>
             <button
               type="button"
@@ -213,7 +203,7 @@ export function TransactionModal({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              <ArrowDownRight className="w-4 h-4" /> Vânzare (▼)
+              <ArrowDownRight className="w-4 h-4" /> {t.sell} (▼)
             </button>
           </div>
 
@@ -226,7 +216,7 @@ export function TransactionModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="relative">
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Simbol / Ticker *
+                {t.symbolLabel}
               </label>
               <div className="flex gap-1.5">
                 <input
@@ -243,7 +233,6 @@ export function TransactionModal({
                   type="button"
                   disabled={!symbol.trim() || fetchingQuote}
                   onClick={() => fetchLivePriceFor(symbol)}
-                  title="Preia prețul live din piață (Yahoo Finance)"
                   className="px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-medium shrink-0 disabled:opacity-40 cursor-pointer flex items-center gap-1"
                 >
                   <Radio className={`w-3.5 h-3.5 ${fetchingQuote ? 'animate-pulse' : ''}`} />
@@ -278,13 +267,13 @@ export function TransactionModal({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Denumire activ
+                {t.assetNameLabel}
               </label>
               <input
                 type="text"
                 value={assetName}
                 onChange={(e) => setAssetName(e.target.value)}
-                placeholder="Ex: Banca Transilvania S.A."
+                placeholder="Apple Inc. / Banca Transilvania"
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
@@ -294,7 +283,7 @@ export function TransactionModal({
             <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-xs">
               <span className="text-cyan-200 flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5 text-cyan-400" />
-                {liveQuote.source === 'live' ? 'Preț live Yahoo Finance' : 'Preț referință'}:{' '}
+                {liveQuote.source === 'live' ? t.liveQuoteLabel : t.refQuoteLabel}:{' '}
                 <strong>
                   {liveQuote.price} {liveQuote.currency || currency}
                 </strong>
@@ -309,7 +298,7 @@ export function TransactionModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Cantitate *</label>
+              <label className="block text-xs font-medium text-slate-300 mb-1">{t.qtyLabel}</label>
               <input
                 type="number"
                 required
@@ -323,7 +312,7 @@ export function TransactionModal({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Preț unitar ({currency}) *
+                {t.unitPriceLabel} ({currency}) *
               </label>
               <input
                 type="number"
@@ -332,53 +321,48 @@ export function TransactionModal({
                 min="0.0001"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                placeholder={fetchingQuote ? 'Se încarcă...' : '36.40'}
+                placeholder={fetchingQuote ? '...' : '36.40'}
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Comision ({currency})
+                {t.feeLabel} (0.15% auto)
               </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={fee}
-                onChange={(e) => setFee(e.target.value)}
-                placeholder="0"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-              />
+              <div className="w-full px-3.5 py-2.5 bg-slate-950/60 border border-slate-800/80 rounded-xl text-sm font-mono text-slate-400">
+                {formatCurrency(autoFee, currency)}
+              </div>
             </div>
           </div>
 
-          {/* Quick allocation pills in Demo Mode or when selling owned shares */}
-          {!editingTx && ((isDemo && type === 'BUY' && numPrice > 0) || (type === 'SELL' && ownedQtyForSymbol > 0)) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-slate-400">
-                {type === 'BUY'
-                  ? 'Alocă din bugetul disponibil:'
-                  : `Deții ${formatQty(ownedQtyForSymbol)} ${symbol}:`}
-              </span>
-              <div className="flex items-center gap-1.5">
-                {(type === 'BUY' ? [0.25, 0.5, 0.75, 1] : [0.25, 0.5, 1]).map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => applyQuickPercent(pct)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer"
-                  >
-                    {pct === 1 ? 'Max' : `${pct * 100}%`}
-                  </button>
-                ))}
+          {!editingTx &&
+            ((isDemo && type === 'BUY' && numPrice > 0) ||
+              (type === 'SELL' && ownedQtyForSymbol > 0)) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-400">
+                  {type === 'BUY'
+                    ? t.allocateCash
+                    : t.youHold(formatQty(ownedQtyForSymbol), symbol)}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {(type === 'BUY' ? [0.25, 0.5, 0.75, 1] : [0.25, 0.5, 1]).map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => applyQuickPercent(pct)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer"
+                    >
+                      {pct === 1 ? 'Max' : `${pct * 100}%`}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Data tranzacției *
+                {t.txDateLabel}
               </label>
               <input
                 type="date"
@@ -390,7 +374,7 @@ export function TransactionModal({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {type === 'BUY' ? 'Cost total ordin' : 'Încasare netă'}
+                {type === 'BUY' ? t.totalCostOrder : t.netProceeds}
               </label>
               <div
                 className={`w-full px-3.5 py-2.5 bg-slate-950/60 border rounded-xl text-sm font-semibold ${
@@ -412,11 +396,7 @@ export function TransactionModal({
                   : 'bg-slate-950/70 border-slate-800 text-slate-300'
               }`}
             >
-              <span>
-                {insufficientDemoFunds
-                  ? 'Fonduri insuficiente în contul demo!'
-                  : 'Sold virtual estimat după ordin:'}
-              </span>
+              <span>{insufficientDemoFunds ? t.insufficientFunds : t.estimatedCashAfter}</span>
               <strong className={insufficientDemoFunds ? 'text-rose-300' : 'text-amber-300'}>
                 {formatCurrency(cashAfter, currency)}
               </strong>
@@ -425,13 +405,13 @@ export function TransactionModal({
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
-              Notițe (opțional)
+              {t.notesOptional}
             </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ex: Achiziție BVB / Marcare parțială profit"
+              placeholder={t.notesPlaceholder}
               className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
             />
           </div>
@@ -442,7 +422,7 @@ export function TransactionModal({
               onClick={onClose}
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 font-medium cursor-pointer"
             >
-              Anulează
+              {t.cancel}
             </button>
             <button
               type="submit"
@@ -454,12 +434,12 @@ export function TransactionModal({
               }`}
             >
               {saving
-                ? 'Se salvează...'
+                ? t.saving
                 : editingTx
-                  ? 'Salvează modificările'
+                  ? t.saveChanges
                   : type === 'BUY'
-                    ? 'Executare Cumpărare'
-                    : 'Executare Vânzare'}
+                    ? t.executeBuy
+                    : t.executeSell}
             </button>
           </div>
         </form>

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { X, Banknote, RotateCcw, PlusCircle } from 'lucide-react';
 import { api } from '../api';
 import type { Portfolio } from '../types';
+import { usePreferences } from '../context/PreferencesContext';
 
 interface Props {
   open: boolean;
@@ -14,6 +15,7 @@ interface Props {
 const PRESETS = [10000, 25000, 50000, 100000];
 
 export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props) {
+  const { lang, t } = usePreferences();
   const [name, setName] = useState('Cont Demo Investiții');
   const [currency, setCurrency] = useState<'RON' | 'USD' | 'EUR' | 'GBP'>('RON');
   const [amount, setAmount] = useState('50000');
@@ -25,14 +27,14 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
     if (!open) return;
     setError('');
     if (mode === 'create') {
-      setName('Cont Demo BVB / Global');
+      setName(lang === 'en' ? 'Demo Account BVB / Global' : 'Cont Demo BVB / Global');
       setCurrency('RON');
       setAmount('50000');
     } else {
       setAction('deposit');
       setAmount('10000');
     }
-  }, [open, mode]);
+  }, [open, mode, lang]);
 
   if (!open) return null;
 
@@ -44,21 +46,28 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
       const numericAmount = Number(amount);
       if (mode === 'create') {
         const res = await api.createPortfolio({
-          name: name.trim() || 'Cont Demo Investiții',
+          name: name.trim() || 'Demo Account',
           currency,
-          description: `Cont simulare (Mod Demo) cu buget virtual de ${numericAmount.toLocaleString('ro-RO')} ${currency}`,
+          description:
+            lang === 'en'
+              ? `Paper-trading account with ${numericAmount.toLocaleString()} ${currency}`
+              : `Cont simulare (Mod Demo) cu buget virtual de ${numericAmount.toLocaleString('ro-RO')} ${currency}`,
           is_demo: true,
           initial_cash: numericAmount,
         });
         onSaved(
           res.portfolio,
-          `Contul Demo „${res.portfolio.name}” a fost creat cu ${numericAmount.toLocaleString('ro-RO')} ${currency} disponibili!`
+          lang === 'en'
+            ? `Demo Account "${res.portfolio.name}" created with ${numericAmount.toLocaleString()} ${currency}!`
+            : `Contul Demo „${res.portfolio.name}” a fost creat cu ${numericAmount.toLocaleString('ro-RO')} ${currency}!`
         );
       } else if (portfolio) {
         if (
           action === 'reset' &&
           !window.confirm(
-            'Resetarea va șterge toate tranzacțiile din acest cont demo și va reporni cu bugetul ales. Continui?'
+            lang === 'en'
+              ? 'Resetting will delete all trades in this demo account and restart with the chosen budget. Continue?'
+              : 'Resetarea va șterge toate tranzacțiile din acest cont demo și va reporni cu bugetul ales. Continui?'
           )
         ) {
           setSaving(false);
@@ -69,16 +78,14 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
           amount: numericAmount,
         });
         const msg =
-          action === 'deposit'
-            ? `Ai adăugat +${numericAmount.toLocaleString('ro-RO')} ${portfolio.currency} în bugetul virtual.`
-            : action === 'set'
-              ? `Bugetul inițial virtual a fost actualizat la ${numericAmount.toLocaleString('ro-RO')} ${portfolio.currency}.`
-              : `Contul demo a fost resetat cu ${numericAmount.toLocaleString('ro-RO')} ${portfolio.currency}.`;
+          lang === 'en'
+            ? `Demo virtual budget updated (${numericAmount.toLocaleString()} ${portfolio.currency}).`
+            : `Bugetul virtual demo a fost actualizat (${numericAmount.toLocaleString('ro-RO')} ${portfolio.currency}).`;
         onSaved(res.portfolio, msg);
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Eroare la actualizarea contului demo.');
+      setError(err instanceof Error ? err.message : 'Error');
     } finally {
       setSaving(false);
     }
@@ -96,11 +103,9 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
             </div>
             <div>
               <h3 className="text-base font-bold text-white">
-                {mode === 'create' ? 'Deschide Cont Demo (Buget Virtual)' : 'Administrează Buget Virtual'}
+                {mode === 'create' ? t.demoCreateTitle : t.demoManageTitle}
               </h3>
-              <p className="text-[11px] text-amber-300/80">
-                Simulare investiții cu prețuri live fără risc financiar
-              </p>
+              <p className="text-[11px] text-amber-300/80">{t.demoSub}</p>
             </div>
           </div>
           <button
@@ -123,7 +128,7 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
             <>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Nume cont demo
+                  {t.demoNameLabel}
                 </label>
                 <input
                   type="text"
@@ -135,7 +140,9 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Monedă cont</label>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  {t.accountCurrency}
+                </label>
                 <div className="grid grid-cols-4 gap-2">
                   {(['RON', 'USD', 'EUR', 'GBP'] as const).map((c) => (
                     <button
@@ -156,11 +163,7 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1.5">
-                  Sfat: Alege <span className="text-slate-300 font-medium">RON</span> pentru acțiuni
-                  BVB (TLV.RO, H2O.RO, SNP.RO) sau{' '}
-                  <span className="text-slate-300 font-medium">USD</span> pentru acțiuni SUA / Crypto.
-                </p>
+                <p className="text-[11px] text-slate-500 mt-1.5">{t.demoCurrencyTip}</p>
               </div>
             </>
           ) : (
@@ -177,7 +180,7 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <PlusCircle className="w-3.5 h-3.5" /> Depune
+                <PlusCircle className="w-3.5 h-3.5" /> {t.depositTab}
               </button>
               <button
                 type="button"
@@ -191,7 +194,7 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Setează buget
+                {t.setBudgetTab}
               </button>
               <button
                 type="button"
@@ -205,7 +208,7 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                <RotateCcw className="w-3.5 h-3.5" /> Reset
+                <RotateCcw className="w-3.5 h-3.5" /> {t.resetTab}
               </button>
             </div>
           )}
@@ -213,12 +216,12 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
               {mode === 'create'
-                ? `Sumă virtuală de start (${activeCurrency})`
+                ? `${t.startVirtualSum} (${activeCurrency})`
                 : action === 'deposit'
-                  ? `Sumă de adăugat (${activeCurrency})`
+                  ? `${t.amountToAdd} (${activeCurrency})`
                   : action === 'set'
-                    ? `Buget inițial total (${activeCurrency})`
-                    : `Buget nou după resetare (${activeCurrency})`}
+                    ? `${t.totalInitialBudget} (${activeCurrency})`
+                    : `${t.newBudgetAfterReset} (${activeCurrency})`}
             </label>
             <input
               type="number"
@@ -249,7 +252,7 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
               onClick={onClose}
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 font-medium cursor-pointer"
             >
-              Anulează
+              {t.cancel}
             </button>
             <button
               type="submit"
@@ -261,14 +264,14 @@ export function DemoCashModal({ open, mode, portfolio, onClose, onSaved }: Props
               }`}
             >
               {saving
-                ? 'Se procesează...'
+                ? t.processing
                 : mode === 'create'
-                  ? 'Creează Cont Demo'
+                  ? t.createDemoBtn
                   : action === 'deposit'
-                    ? 'Adaugă fonduri virtuale'
+                    ? t.addFundsBtn
                     : action === 'set'
-                      ? 'Actualizează buget'
-                      : 'Resetează contul demo'}
+                      ? t.updateBudgetBtn
+                      : t.resetDemoBtn}
             </button>
           </div>
         </form>
