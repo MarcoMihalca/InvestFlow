@@ -6,6 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './auth.js';
 import { portfolioRouter } from './routes/portfolios.js';
+import { seedTestAccount } from './seed.js';
+
+// Ensure default test account exists on fresh startup
+seedTestAccount();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

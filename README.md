@@ -22,6 +22,17 @@ Aplicație web completă, rulată într-un singur container Docker (`Licenta_1`)
 3. Așteaptă câteva secunde ca statusul containerului să devină `healthy`, apoi deschide în browser:
    **http://localhost:3000**
 
+---
+
+## Cont de test preconfigurat (Test Account)
+
+La pornirea aplicației, serverul creează automat (dacă nu există deja) un cont de test gata populat cu 2 portofolii (**Portofoliu Global USD** și **Cont Demo BVB RON** cu buget virtual de `50.000 RON`):
+
+- **Email:** `demo@investflow.ro`
+- **Parolă:** `demo1234`
+
+> **Notă despre baza de date:** Fișierul SQLite (`licenta1.db`) **nu este urcat pe GitHub** (este exclus în `.gitignore`), ci rămâne stocat **strict local în volumul Docker (`licenta1_data`)**. Oricine clonează proiectul și rulează `docker compose up -d --build` va primi automat o bază de date locală curată cu acest cont de test preconfigurat (`server/seed.js`).
+
 ### Oprire, repornire și log-uri
 ```powershell
 # Verificare stare container
@@ -102,6 +113,7 @@ docker compose up -d --build
 ├── server/
 │   ├── index.js                        # Server Express + servire statică frontend
 │   ├── db.js                           # Schema SQLite și migrări automate
+│   ├── seed.js                         # Creare automată cont de test (demo@investflow.ro)
 │   ├── auth.js                         # Rute Register, Login, Logout + middleware JWT
 │   ├── marketService.js                # Preluare live & istoric 5y Yahoo Finance (incl. BVB .RO)
 │   ├── portfolioEngine.js              # Calcul P&L, comision automat 0.15%, serii zilnice & marcaje
