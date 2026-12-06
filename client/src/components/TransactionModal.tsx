@@ -93,7 +93,7 @@ export function TransactionModal({
     if (!open) return;
     api
       .searchSymbols(symbol)
-      .then((res) => setSuggestions(res.symbols.slice(0, 8)))
+      .then((res) => setSuggestions(res.symbols.slice(0, 15)))
       .catch(() => setSuggestions([]));
   }, [symbol, open]);
 

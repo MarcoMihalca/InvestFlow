@@ -1,6 +1,33 @@
 import db from './db.js';
 
 export const POPULAR_SYMBOLS = [
+  // Bursa Americană — NASDAQ & NYSE (USD)
+  { symbol: 'AAPL', name: 'Apple Inc.', category: 'NASDAQ (USD)', fallbackPrice: 345.0 },
+  { symbol: 'MSFT', name: 'Microsoft Corporation', category: 'NASDAQ (USD)', fallbackPrice: 432.0 },
+  { symbol: 'NVDA', name: 'NVIDIA Corporation', category: 'NASDAQ (USD)', fallbackPrice: 138.8 },
+  { symbol: 'AMZN', name: 'Amazon.com Inc.', category: 'NASDAQ (USD)', fallbackPrice: 254.5 },
+  { symbol: 'META', name: 'Meta Platforms Inc.', category: 'NASDAQ (USD)', fallbackPrice: 625.7 },
+  { symbol: 'TSLA', name: 'Tesla Inc.', category: 'NASDAQ (USD)', fallbackPrice: 410.6 },
+  { symbol: 'GOOGL', name: 'Alphabet Inc.', category: 'NASDAQ (USD)', fallbackPrice: 185.0 },
+  { symbol: 'NFLX', name: 'Netflix Inc.', category: 'NASDAQ (USD)', fallbackPrice: 58.0 },
+  { symbol: 'NET', name: 'Cloudflare Inc.', category: 'NYSE (USD)', fallbackPrice: 384.0 },
+  { symbol: 'MU', name: 'Micron Technology Inc.', category: 'NASDAQ (USD)', fallbackPrice: 727.0 },
+  { symbol: 'QCOM', name: 'Qualcomm Inc.', category: 'NASDAQ (USD)', fallbackPrice: 162.0 },
+  { symbol: 'INTC', name: 'Intel Corporation', category: 'NASDAQ (USD)', fallbackPrice: 58.5 },
+  { symbol: 'AMD', name: 'Advanced Micro Devices Inc.', category: 'NASDAQ (USD)', fallbackPrice: 451.1 },
+  { symbol: 'AVGO', name: 'Broadcom Inc.', category: 'NASDAQ (USD)', fallbackPrice: 220.0 },
+  { symbol: 'PLTR', name: 'Palantir Technologies Inc.', category: 'NASDAQ (USD)', fallbackPrice: 75.0 },
+  { symbol: 'JPM', name: 'JPMorgan Chase & Co.', category: 'NYSE (USD)', fallbackPrice: 245.0 },
+  { symbol: 'V', name: 'Visa Inc.', category: 'NYSE (USD)', fallbackPrice: 315.0 },
+  { symbol: 'KO', name: 'The Coca-Cola Company', category: 'NYSE (USD)', fallbackPrice: 64.0 },
+  { symbol: 'BRK-B', name: 'Berkshire Hathaway Inc. (Class B)', category: 'NYSE (USD)', fallbackPrice: 465.0 },
+  { symbol: 'DXYZ', name: 'SpaceX (via Destiny Tech100 Fund)', category: 'NYSE (USD)', fallbackPrice: 25.6 },
+  // Mărfuri & ETF-uri SUA / Europa
+  { symbol: 'GLD', name: 'SPDR Gold Shares (Aur)', category: 'ETF Aur (USD)', fallbackPrice: 346.9 },
+  { symbol: 'GC=F', name: 'Gold Futures (Aur Spot)', category: 'Mărfuri (USD)', fallbackPrice: 3783.0 },
+  { symbol: 'SPY', name: 'SPDR S&P 500 ETF Trust', category: 'ETF SUA (USD)', fallbackPrice: 598.3 },
+  { symbol: 'QQQ', name: 'Invesco QQQ Trust (Nasdaq-100)', category: 'ETF SUA (USD)', fallbackPrice: 511.7 },
+  { symbol: 'VWCE.DE', name: 'Vanguard FTSE All-World UCITS ETF', category: 'ETF Europa (EUR)', fallbackPrice: 132.4 },
   // BVB România (live via Yahoo Finance cu sufix .RO)
   { symbol: 'TLV.RO', name: 'Banca Transilvania S.A.', category: 'BVB România (RON)', fallbackPrice: 36.4 },
   { symbol: 'H2O.RO', name: 'Hidroelectrica S.A.', category: 'BVB România (RON)', fallbackPrice: 184.0 },
@@ -11,18 +38,6 @@ export const POPULAR_SYMBOLS = [
   { symbol: 'FP.RO', name: 'Fondul Proprietatea S.A.', category: 'BVB România (RON)', fallbackPrice: 0.42 },
   { symbol: 'DIGI.RO', name: 'Digi Communications N.V.', category: 'BVB România (RON)', fallbackPrice: 66.0 },
   { symbol: 'TGN.RO', name: 'Transgaz S.A.', category: 'BVB România (RON)', fallbackPrice: 24.5 },
-  // Acțiuni SUA
-  { symbol: 'AAPL', name: 'Apple Inc.', category: 'Acțiuni SUA (USD)', fallbackPrice: 228.5 },
-  { symbol: 'MSFT', name: 'Microsoft Corporation', category: 'Acțiuni SUA (USD)', fallbackPrice: 432.0 },
-  { symbol: 'NVDA', name: 'NVIDIA Corporation', category: 'Acțiuni SUA (USD)', fallbackPrice: 138.4 },
-  { symbol: 'GOOGL', name: 'Alphabet Inc.', category: 'Acțiuni SUA (USD)', fallbackPrice: 179.2 },
-  { symbol: 'AMZN', name: 'Amazon.com Inc.', category: 'Acțiuni SUA (USD)', fallbackPrice: 207.8 },
-  { symbol: 'TSLA', name: 'Tesla Inc.', category: 'Acțiuni SUA (USD)', fallbackPrice: 312.6 },
-  { symbol: 'META', name: 'Meta Platforms Inc.', category: 'Acțiuni SUA (USD)', fallbackPrice: 584.1 },
-  // ETF-uri
-  { symbol: 'SPY', name: 'SPDR S&P 500 ETF Trust', category: 'ETF (USD)', fallbackPrice: 598.3 },
-  { symbol: 'QQQ', name: 'Invesco QQQ Trust (Nasdaq-100)', category: 'ETF (USD)', fallbackPrice: 511.7 },
-  { symbol: 'VWCE.DE', name: 'Vanguard FTSE All-World UCITS ETF', category: 'ETF Europa (EUR)', fallbackPrice: 132.4 },
   // Crypto
   { symbol: 'BTC-USD', name: 'Bitcoin USD', category: 'Crypto (USD)', fallbackPrice: 94200.0 },
   { symbol: 'ETH-USD', name: 'Ethereum USD', category: 'Crypto (USD)', fallbackPrice: 3420.0 },
