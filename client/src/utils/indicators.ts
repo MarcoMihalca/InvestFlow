@@ -4,6 +4,8 @@ export type IndicatorId =
   | 'ema12'
   | 'ema26'
   | 'bb20'
+  | 'kalman'
+  | 'wavelet'
   | 'rsi14'
   | 'macd'
   | 'markers'
@@ -65,6 +67,24 @@ export const INDICATOR_CATALOG: IndicatorDefinition[] = [
     color: '#6366f1',
     description: 'Benzi de volatilitate (±2 deviații standard față de SMA 20).',
     descriptionEn: 'Volatility bands (±2 standard deviations around SMA 20).',
+  },
+  {
+    id: 'kalman',
+    shortName: 'Kalman Filter',
+    name: 'Adaptive 1D Kalman Filter',
+    category: 'overlay',
+    color: '#22c55e',
+    description: 'Filtru recursiv în timp real — urmărește trendul curat cu lag mult mai mic decât SMA.',
+    descriptionEn: 'Recursive real-time filter — tracks clean trend with far less lag than SMA.',
+  },
+  {
+    id: 'wavelet',
+    shortName: 'Wavelet (DWT)',
+    name: 'Haar Wavelet Denoising',
+    category: 'overlay',
+    color: '#f97316',
+    description: 'Transformata Wavelet multi-nivel — elimină zgomotul zilnic păstrând schimbările bruște.',
+    descriptionEn: 'Multi-level Wavelet Transform — strips daily noise while preserving sharp shifts.',
   },
   {
     id: 'rsi14',
@@ -277,4 +297,112 @@ export function findHighLowIndices(values: number[]): {
     if (values[i] < values[lowIdx]) lowIdx = i;
   }
   return { highIdx, lowIdx };
+}
+
+/**
+ * Adaptive 1D Kalman Filter (causal / online):
+ * Scale-invariant measurement noise R estimated from price differences.
+ */
+export function computeKalmanFilter(values: number[], processRatio = 0.08): Array<number | null> {
+  if (values.length === 0) return [];
+  if (values.length === 1) return [Number(values[0].toFixed(4))];
+
+  // Estimate measurement variance R from daily differences so it scales across RON/USD/BTC
+  let sumSqDiff = 0;
+  for (let i = 1; i < values.length; i++) {
+    const d = values[i] - values[i - 1];
+    sumSqDiff += d * d;
+  }
+  const avgSqDiff = sumSqDiff / Math.max(1, values.length - 1);
+  const R = Math.max(avgSqDiff, 1e-8);
+  const Q = R * processRatio;
+
+  let x = values[0];
+  let P = R;
+  const out: Array<number | null> = [Number(x.toFixed(4))];
+
+  for (let i = 1; i < values.length; i++) {
+    const z = values[i];
+    // Predict
+    const P_pred = P + Q;
+    // Update
+    const K = P_pred / (P_pred + R);
+    x = x + K * (z - x);
+    P = (1 - K) * P_pred;
+    out.push(Number(x.toFixed(4)));
+  }
+
+  return out;
+}
+
+/**
+ * Multi-level Haar Discrete Wavelet Transform (DWT) with Universal Soft Thresholding (VisuShrink).
+ * Pads symmetrically to next power of 2, denoises detail levels, and reconstructs cleanly.
+ */
+export function computeWaveletDenoising(values: number[], maxLevels = 3): Array<number | null> {
+  const n = values.length;
+  if (n === 0) return [];
+  if (n < 4) return values.map((v) => Number(v.toFixed(4)));
+
+  // Pad symmetrically to next power of 2
+  let m = 1;
+  while (m < n) m <<= 1;
+
+  const padded = new Array<number>(m);
+  for (let i = 0; i < n; i++) padded[i] = values[i];
+  for (let i = n; i < m; i++) {
+    const mirror = Math.max(0, Math.min(n - 1, 2 * n - 1 - i));
+    padded[i] = values[mirror];
+  }
+
+  const levels = Math.min(maxLevels, Math.floor(Math.log2(m)));
+  const invSqrt2 = Math.SQRT1_2;
+  const details: number[][] = [];
+  let approx = padded;
+
+  // Forward Haar DWT
+  for (let lvl = 0; lvl < levels; lvl++) {
+    const half = approx.length >> 1;
+    const nextApprox = new Array<number>(half);
+    const detail = new Array<number>(half);
+    for (let i = 0; i < half; i++) {
+      const a = approx[2 * i];
+      const b = approx[2 * i + 1];
+      nextApprox[i] = (a + b) * invSqrt2;
+      detail[i] = (a - b) * invSqrt2;
+    }
+    details.push(detail);
+    approx = nextApprox;
+  }
+
+  // Robust noise estimation (MAD) from finest detail level D1
+  const absD1 = details[0].map((v) => Math.abs(v)).sort((a, b) => a - b);
+  const medianAbs = absD1[Math.floor(absD1.length / 2)] || 0;
+  const sigma = medianAbs / 0.6745;
+  const lambda = sigma * Math.sqrt(2 * Math.log(n));
+
+  // Soft thresholding on detail coefficients
+  const denoisedDetails = details.map((detail) =>
+    detail.map((c) => {
+      const absC = Math.abs(c);
+      if (absC <= lambda) return 0;
+      return Math.sign(c) * (absC - lambda);
+    })
+  );
+
+  // Inverse Haar DWT
+  let recon = approx;
+  for (let lvl = levels - 1; lvl >= 0; lvl--) {
+    const detail = denoisedDetails[lvl];
+    const nextRecon = new Array<number>(recon.length * 2);
+    for (let i = 0; i < recon.length; i++) {
+      const a = recon[i];
+      const d = detail[i];
+      nextRecon[2 * i] = (a + d) * invSqrt2;
+      nextRecon[2 * i + 1] = (a - d) * invSqrt2;
+    }
+    recon = nextRecon;
+  }
+
+  return recon.slice(0, n).map((v) => Number(Math.max(0, v).toFixed(4)));
 }

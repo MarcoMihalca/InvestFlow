@@ -8,7 +8,9 @@ import {
   INDICATOR_CATALOG,
   computeBollingerBands,
   computeEMA,
+  computeKalmanFilter,
   computeSMA,
+  computeWaveletDenoising,
   findHighLowIndices,
   type IndicatorId,
 } from '../utils/indicators';
@@ -212,6 +214,33 @@ export function PortfolioEvolutionChart({
         pointRadius: 0,
         tension: 0.2,
         order: 4,
+      });
+    }
+
+    if (has('kalman')) {
+      datasets.push({
+        label: 'Kalman Filter',
+        data: computeKalmanFilter(primarySeries),
+        borderColor: '#22c55e',
+        borderWidth: 2,
+        fill: false,
+        pointRadius: 0,
+        tension: 0.15,
+        order: 3,
+      });
+    }
+
+    if (has('wavelet')) {
+      datasets.push({
+        label: 'Wavelet (DWT)',
+        data: computeWaveletDenoising(primarySeries, 3),
+        borderColor: '#f97316',
+        borderWidth: 2,
+        borderDash: [4, 2],
+        fill: false,
+        pointRadius: 0,
+        tension: 0.15,
+        order: 3,
       });
     }
 

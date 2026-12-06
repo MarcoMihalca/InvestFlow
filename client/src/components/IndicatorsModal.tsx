@@ -166,6 +166,13 @@ export function IndicatorsModal({
             >
               {t.presetVolatility}
             </button>
+            <button
+              type="button"
+              onClick={() => onApplyPreset(['markers', 'kalman', 'wavelet'])}
+              className="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 cursor-pointer"
+            >
+              {t.presetQuant}
+            </button>
           </div>
 
           <button
