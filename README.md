@@ -35,6 +35,7 @@ Portofolii incluse automat în contul de test:
 - **`100$`** *(USD)* — Netflix (`NFLX`, $20), Amazon (`AMZN`, $50), Cloudflare (`NET`, $30)
 - **`500$`** *(USD)* — Aur (`GLD`, $150), SpaceX via Destiny Tech100 (`DXYZ`, $150), Micron (`MU`, $200)
 - **`1000$`** *(USD)* — Meta (`META`), Tesla (`TSLA`), Apple (`AAPL`), Qualcomm (`QCOM`), Intel (`INTC`), AMD (`AMD`) și NVIDIA (`NVDA`)
+- **`100$ (LAST)`**, **`500$ (LAST)`**, **`1000$ (LAST)`** *(USD)* — aceleași alocări, cu toate achizițiile efectuate recent (acum 3 zile) la prețurile live Yahoo Finance
 - **`Portofoliu Global (USD)`** — acțiuni SUA, ETF și Crypto cu cumpărări & vânzări
 - **`Cont Demo BVB (RON)`** — Mod Demo cu buget virtual de `50.000 RON` pe BVB România
 

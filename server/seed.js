@@ -130,6 +130,61 @@ export function seedTestAccount() {
       ]
     );
 
+    // 4) Profil 100$ (LAST) — toate cumpărările acum 3 zile la preț real Yahoo Finance
+    ensurePortfolioWithTrades(
+      userId,
+      {
+        name: '100$ (LAST)',
+        currency: 'USD',
+        description: 'Portofoliu 100$ (acum 3 zile) — Netflix ($20), Amazon ($50), Cloudflare ($30)',
+        isDemo: false,
+        initialCash: 0,
+      },
+      [
+        ['NFLX', 'Netflix Inc.', 'BUY', qtyForUsd(20, 59.78), 59.78, daysAgo(3), 'Alocare $20 în Netflix (acum 3 zile)'],
+        ['AMZN', 'Amazon.com Inc.', 'BUY', qtyForUsd(50, 258.78), 258.78, daysAgo(3), 'Alocare $50 în Amazon (acum 3 zile)'],
+        ['NET', 'Cloudflare Inc.', 'BUY', qtyForUsd(30, 373.65), 373.65, daysAgo(3), 'Alocare $30 în Cloudflare (acum 3 zile)'],
+      ]
+    );
+
+    // 5) Profil 500$ (LAST) — toate cumpărările acum 3 zile la preț real Yahoo Finance
+    ensurePortfolioWithTrades(
+      userId,
+      {
+        name: '500$ (LAST)',
+        currency: 'USD',
+        description: 'Portofoliu 500$ (acum 3 zile) — Aur GLD ($150), SpaceX via DXYZ ($150), Micron MU ($200)',
+        isDemo: false,
+        initialCash: 0,
+      },
+      [
+        ['GLD', 'SPDR Gold Shares (Aur)', 'BUY', qtyForUsd(150, 342.82), 342.82, daysAgo(3), 'Alocare $150 în Aur GLD (acum 3 zile)'],
+        ['DXYZ', 'SpaceX (via Destiny Tech100 Fund)', 'BUY', qtyForUsd(150, 26.15), 26.15, daysAgo(3), 'Alocare $150 SpaceX via DXYZ (acum 3 zile)'],
+        ['MU', 'Micron Technology Inc.', 'BUY', qtyForUsd(200, 761.1), 761.1, daysAgo(3), 'Alocare $200 în Micron (acum 3 zile)'],
+      ]
+    );
+
+    // 6) Profil 1000$ (LAST) — toate cumpărările acum 3 zile la preț real Yahoo Finance
+    ensurePortfolioWithTrades(
+      userId,
+      {
+        name: '1000$ (LAST)',
+        currency: 'USD',
+        description: 'Portofoliu 1000$ (acum 3 zile) — Meta, Tesla, Apple, Qualcomm, Intel, AMD și NVIDIA',
+        isDemo: false,
+        initialCash: 0,
+      },
+      [
+        ['META', 'Meta Platforms Inc.', 'BUY', qtyForUsd(150, 627.51), 627.51, daysAgo(3), 'Alocare $150 în Meta (acum 3 zile)'],
+        ['TSLA', 'Tesla Inc.', 'BUY', qtyForUsd(150, 424.76), 424.76, daysAgo(3), 'Alocare $150 în Tesla (acum 3 zile)'],
+        ['AAPL', 'Apple Inc.', 'BUY', qtyForUsd(150, 346.85), 346.85, daysAgo(3), 'Alocare $150 în Apple (acum 3 zile)'],
+        ['QCOM', 'Qualcomm Inc.', 'BUY', qtyForUsd(125, 169.03), 169.03, daysAgo(3), 'Alocare $125 în Qualcomm (acum 3 zile)'],
+        ['INTC', 'Intel Corporation', 'BUY', qtyForUsd(125, 63.06), 63.06, daysAgo(3), 'Alocare $125 în Intel (acum 3 zile)'],
+        ['AMD', 'Advanced Micro Devices Inc.', 'BUY', qtyForUsd(150, 490.43), 490.43, daysAgo(3), 'Alocare $150 în AMD (acum 3 zile)'],
+        ['NVDA', 'NVIDIA Corporation', 'BUY', qtyForUsd(150, 150.57), 150.57, daysAgo(3), 'Alocare $150 în NVIDIA (acum 3 zile)'],
+      ]
+    );
+
     // 4) Standard Global Portfolio (USD) with BUY & SELL markers
     ensurePortfolioWithTrades(
       userId,
