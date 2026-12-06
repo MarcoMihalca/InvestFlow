@@ -26,10 +26,17 @@ Aplicație web completă, rulată într-un singur container Docker (`Licenta_1`)
 
 ## Cont de test preconfigurat (Test Account)
 
-La pornirea aplicației, serverul creează automat (dacă nu există deja) un cont de test gata populat cu 2 portofolii (**Portofoliu Global USD** și **Cont Demo BVB RON** cu buget virtual de `50.000 RON`):
+La pornirea aplicației, serverul creează automat (dacă nu există deja) un cont de test cu următoarele portofolii preconfigurate:
 
 - **Email:** `demo@investflow.ro`
 - **Parolă:** `demo1234`
+
+Portofolii incluse automat în contul de test:
+- **`100$`** *(USD)* — Netflix (`NFLX`, $20), Amazon (`AMZN`, $50), Cloudflare (`NET`, $30)
+- **`500$`** *(USD)* — Aur (`GLD`, $150), SpaceX via Destiny Tech100 (`DXYZ`, $150), Micron (`MU`, $200)
+- **`1000$`** *(USD)* — Meta (`META`), Tesla (`TSLA`), Apple (`AAPL`), Qualcomm (`QCOM`), Intel (`INTC`), AMD (`AMD`) și NVIDIA (`NVDA`)
+- **`Portofoliu Global (USD)`** — acțiuni SUA, ETF și Crypto cu cumpărări & vânzări
+- **`Cont Demo BVB (RON)`** — Mod Demo cu buget virtual de `50.000 RON` pe BVB România
 
 > **Notă despre baza de date:** Fișierul SQLite (`licenta1.db`) **nu este urcat pe GitHub** (este exclus în `.gitignore`), ci rămâne stocat **strict local în volumul Docker (`licenta1_data`)**. Oricine clonează proiectul și rulează `docker compose up -d --build` va primi automat o bază de date locală curată cu acest cont de test preconfigurat (`server/seed.js`).
 
