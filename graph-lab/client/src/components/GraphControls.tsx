@@ -177,10 +177,10 @@ export function GraphControls({
           onChange={(e) => setLayoutMode(e.target.value as LayoutMode)}
           className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 text-xs"
         >
-          <option value="cose">Force-Directed (CoSE)</option>
+          <option value="layered">Layered Lanes (Zero Overlap)</option>
+          <option value="cose">Force-Directed (Spacious)</option>
           <option value="concentric">Concentric (Hubs)</option>
           <option value="circle">Circular Ring</option>
-          <option value="breadthfirst">Hierarchical</option>
         </select>
       </div>
 

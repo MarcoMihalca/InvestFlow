@@ -2,7 +2,8 @@ export type Lang = 'en' | 'ro';
 export type Theme = 'dark' | 'light';
 export type ActiveTab = 'explorer' | 'shock' | 'graphsage' | 'graphrag';
 export type ColorByMode = 'type' | 'community' | 'risk' | 'shock';
-export type LayoutMode = 'cose' | 'concentric' | 'circle' | 'breadthfirst';
+export type LayoutMode = 'layered' | 'cose' | 'concentric' | 'circle';
+export type ViewLens = 'layered' | 'correlations' | 'domino';
 
 export interface GraphNode {
   id: string;

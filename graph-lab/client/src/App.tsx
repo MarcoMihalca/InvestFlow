@@ -25,6 +25,7 @@ import type {
   LlmSettings,
   ShockResult,
   Theme,
+  ViewLens,
 } from './types';
 
 const LLM_STORAGE_KEY = 'investflow_graph_llm_settings';
@@ -56,18 +57,19 @@ export default function App() {
   });
   const [dbConnected, setDbConnected] = useState(true);
 
-  const [minCorr, setMinCorr] = useState(0.45);
+  const [minCorr, setMinCorr] = useState(0.50);
   const [timeWindow, setTimeWindow] = useState<'3m' | '6m' | '1y'>('1y');
   const [portfolioFilter, setPortfolioFilter] = useState('ALL');
-  const [colorBy, setColorBy] = useState<ColorByMode>('type');
+  const [colorBy, setColorBy] = useState<ColorByMode>('community');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('cose');
+  const [viewLens, setViewLens] = useState<ViewLens>('correlations');
   const [enabledEdgeTypes, setEnabledEdgeTypes] = useState<Record<string, boolean>>({
     CORRELATED_WITH: true,
-    HOLDS: true,
-    DEPENDS_ON: true,
-    IN_SECTOR: true,
-    LOCATED_IN: true,
-    IMPACTS: true,
+    HOLDS: false,
+    DEPENDS_ON: false,
+    IN_SECTOR: false,
+    LOCATED_IN: false,
+    IMPACTS: false,
   });
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -149,6 +151,60 @@ export default function App() {
 
   const nodes = graphData?.nodes || [];
   const edges = graphData?.edges || [];
+
+  const handleSelectLens = useCallback((lens: ViewLens) => {
+    setViewLens(lens);
+    setSelectedNodeId(null);
+    setHighlightedNodeIds([]);
+    if (lens === 'correlations') {
+      setPortfolioFilter('ALL');
+      setLayoutMode('cose');
+      setColorBy('community');
+      setMinCorr(0.50);
+      setEnabledEdgeTypes({
+        CORRELATED_WITH: true,
+        HOLDS: false,
+        DEPENDS_ON: false,
+        IN_SECTOR: false,
+        LOCATED_IN: false,
+        IMPACTS: false,
+      });
+    } else if (lens === 'layered') {
+      setPortfolioFilter('ALL');
+      setLayoutMode('layered');
+      setColorBy('type');
+      setMinCorr(0.60);
+      setEnabledEdgeTypes({
+        CORRELATED_WITH: true,
+        HOLDS: true,
+        DEPENDS_ON: true,
+        IN_SECTOR: true,
+        LOCATED_IN: false,
+        IMPACTS: true,
+      });
+    } else if (lens === 'domino') {
+      setPortfolioFilter('PF_1000');
+      setLayoutMode('layered');
+      setColorBy('type');
+      setMinCorr(0.65);
+      setEnabledEdgeTypes({
+        CORRELATED_WITH: false,
+        HOLDS: true,
+        DEPENDS_ON: true,
+        IN_SECTOR: true,
+        LOCATED_IN: true,
+        IMPACTS: true,
+      });
+    }
+  }, []);
+
+  // In "Pure Correlation Map" lens, display only Asset nodes so clusters are crystal-clear
+  const visibleNodes = useMemo(() => {
+    if (activeTab === 'explorer' && viewLens === 'correlations') {
+      return nodes.filter((n) => n.type === 'Asset');
+    }
+    return nodes;
+  }, [activeTab, viewLens, nodes]);
 
   const nodesById = useMemo(() => {
     const m = new Map<string, GraphNode>();
@@ -306,11 +362,13 @@ export default function App() {
             />
             <div className="flex-1 min-w-0 relative">
               <GraphCanvas
-                nodes={nodes}
+                nodes={visibleNodes}
                 edges={edges}
                 enabledEdgeTypes={enabledEdgeTypes}
                 colorBy={colorBy}
                 layoutMode={layoutMode}
+                viewLens={viewLens}
+                onSelectLens={handleSelectLens}
                 theme={theme}
                 selectedNodeId={selectedNodeId}
                 highlightedNodeIds={highlightedNodeIds}
@@ -352,7 +410,7 @@ export default function App() {
                 edges={edges}
                 enabledEdgeTypes={enabledEdgeTypes}
                 colorBy="shock"
-                layoutMode={layoutMode}
+                layoutMode="layered"
                 theme={theme}
                 selectedNodeId={selectedNodeId}
                 highlightedNodeIds={highlightedNodeIds}
@@ -393,7 +451,7 @@ export default function App() {
                 edges={edges}
                 enabledEdgeTypes={enabledEdgeTypes}
                 colorBy="type"
-                layoutMode={layoutMode}
+                layoutMode="layered"
                 theme={theme}
                 selectedNodeId={selectedNodeId}
                 highlightedNodeIds={highlightedNodeIds}
