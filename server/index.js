@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './auth.js';
 import { portfolioRouter } from './routes/portfolios.js';
+import { graphSyncRouter } from './routes/graphSync.js';
 import { seedTestAccount } from './seed.js';
 
 // Ensure default test account exists on fresh startup
@@ -36,6 +37,7 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api', portfolioRouter);
+app.use('/api', graphSyncRouter);
 
 // Serve built React frontend
 const distPath = path.resolve(__dirname, '../client/dist');

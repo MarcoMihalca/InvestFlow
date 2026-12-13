@@ -12,10 +12,74 @@ services:
       - PORT=3000
       - DATA_DIR=/app/data
       - JWT_SECRET=licenta-1-portfolio-secret-2026
+      - GRAPH_LAB_URL=http://graph-lab:3001
     volumes:
       - licenta1_data:/app/data
+    depends_on:
+      - graph-lab
+    restart: unless-stopped
+
+  memgraph:
+    image: memgraph/memgraph-mage:latest
+    container_name: investflow_graph_memgraph
+    ports:
+      - "7687:7687"
+      - "7444:7444"
+    environment:
+      - MEMGRAPH=--log-level=WARNING
+    volumes:
+      - memgraph_data:/var/lib/memgraph
+    healthcheck:
+      test: ["CMD-SHELL", "echo 'RETURN 1;' | mgconsole --host 127.0.0.1 --port 7687 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  graphsage:
+    build:
+      context: ./graph-lab/ml-service
+      dockerfile: Dockerfile
+    container_name: investflow_graph_sage
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  graph-lab:
+    build:
+      context: ./graph-lab
+      dockerfile: Dockerfile
+    container_name: investflow_graph_app
+    ports:
+      - "3001:3001"
+    env_file:
+      - path: ./graph-lab/.env
+        required: false
+    environment:
+      - PORT=3001
+      - GRAPH_DB_PROVIDER=${GRAPH_DB_PROVIDER:-memgraph}
+      - GRAPH_DB_URI=${GRAPH_DB_URI:-bolt://memgraph:7687}
+      - GRAPH_DB_USER=${GRAPH_DB_USER:-}
+      - GRAPH_DB_PASSWORD=${GRAPH_DB_PASSWORD:-}
+      - GRAPHSAGE_URL=http://graphsage:8001
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+    depends_on:
+      memgraph:
+        condition: service_healthy
+      graphsage:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
   licenta1_data:
     name: licenta1_data
+  memgraph_data:
+    name: investflow_memgraph_data

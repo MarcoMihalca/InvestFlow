@@ -21,6 +21,9 @@ import {
   Sun,
   Moon,
   Globe,
+  Network,
+  ExternalLink,
+  X,
 } from 'lucide-react';
 import { api } from './api';
 import type {
@@ -92,6 +95,16 @@ export default function App() {
   });
 
   const [indicatorsModalOpen, setIndicatorsModalOpen] = useState(false);
+  const [graphLabOpen, setGraphLabOpen] = useState(false);
+
+  const openGraphLab = useCallback(async () => {
+    setGraphLabOpen(true);
+    if (activePortfolioId) {
+      fetch(`/api/graph-sync/${activePortfolioId}`, { method: 'POST', credentials: 'include' }).catch(
+        () => {}
+      );
+    }
+  }, [activePortfolioId]);
   const [activeIndicators, setActiveIndicators] = useState<IndicatorId[]>(() => {
     try {
       const saved = localStorage.getItem('investflow_indicators');
@@ -462,6 +475,15 @@ export default function App() {
             >
               <Banknote className="w-3.5 h-3.5" />
               {t.newDemoAccount}
+            </button>
+
+            <button
+              type="button"
+              onClick={openGraphLab}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-xs font-semibold text-cyan-300 transition cursor-pointer"
+            >
+              <Network className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Graph Lab</span>
             </button>
 
             <button
@@ -1196,6 +1218,40 @@ export default function App() {
         onApplyPreset={(ids) => setActiveIndicators(ids)}
         onClose={() => setIndicatorsModalOpen(false)}
       />
+
+      {graphLabOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col">
+          <div className="h-12 px-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 font-semibold text-cyan-400">
+              <Network className="w-4 h-4" />
+              <span>InvestFlow Graph Correlation Lab (Memgraph MAGE / AuraDB + GraphSAGE + GraphRAG)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href="http://localhost:3001"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-700 text-slate-300 hover:text-white hover:border-cyan-500 transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open in New Tab
+              </a>
+              <button
+                type="button"
+                onClick={() => setGraphLabOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <iframe
+            src="http://localhost:3001"
+            title="InvestFlow Graph Lab"
+            className="flex-1 w-full border-0 bg-slate-950"
+          />
+        </div>
+      )}
     </div>
   );
 }
