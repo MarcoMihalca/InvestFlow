@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Code2, Send, Settings, Sparkles } from 'lucide-react';
 import type { GraphRagResponse, LlmSettings } from '../types';
 
@@ -15,6 +15,131 @@ const SUGGESTED_PROMPTS = [
   'Which assets in my 1000$ portfolio share hidden supply-chain dependencies on TSMC, and what low-correlation hedges should I add?',
   'Analyze correlation clusters between US Tech (NVDA, AMD) and BVB Romania (TLV.RO, H2O.RO) for diversification.',
 ];
+
+// Lightweight, XSS-safe inline Markdown parser (**bold**, *italic*, `code`)
+function renderInline(text: string): ReactNode[] {
+  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900 dark:text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 mx-0.5 rounded bg-cyan-500/12 border border-cyan-500/20 text-cyan-700 dark:text-cyan-300 font-mono text-[10.5px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-slate-600 dark:text-slate-300">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function FormattedMarkdown({ content }: { content: string }) {
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const blocks: ReactNode[] = [];
+  let listItems: ReactNode[] = [];
+  let orderedList = false;
+
+  const flushList = (keyPrefix: number) => {
+    if (listItems.length === 0) return;
+    if (orderedList) {
+      blocks.push(
+        <ol
+          key={`ol-${keyPrefix}`}
+          className="list-decimal list-inside space-y-1.5 pl-1 text-slate-700 dark:text-slate-200"
+        >
+          {listItems}
+        </ol>
+      );
+    } else {
+      blocks.push(
+        <ul key={`ul-${keyPrefix}`} className="space-y-1.5 pl-1">
+          {listItems}
+        </ul>
+      );
+    }
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, i) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(i);
+      return;
+    }
+
+    // Headings
+    const headingMatch = line.match(/^(#{1,3})\s+(.*)$/);
+    if (headingMatch) {
+      flushList(i);
+      const level = headingMatch[1].length;
+      const cls =
+        level === 1
+          ? 'text-sm font-bold text-slate-900 dark:text-white pt-1'
+          : 'text-xs font-bold text-cyan-700 dark:text-cyan-400 uppercase tracking-wide pt-1';
+      blocks.push(
+        <h4 key={`h-${i}`} className={cls}>
+          {renderInline(headingMatch[2])}
+        </h4>
+      );
+      return;
+    }
+
+    // Unordered list item
+    const ulMatch = line.match(/^[-•*]\s+(.*)$/);
+    if (ulMatch) {
+      if (listItems.length > 0 && orderedList) flushList(i);
+      orderedList = false;
+      listItems.push(
+        <li key={`li-${i}`} className="flex items-start gap-2 leading-relaxed">
+          <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 mt-1.5 shrink-0" />
+          <span className="flex-1 min-w-0">{renderInline(ulMatch[1])}</span>
+        </li>
+      );
+      return;
+    }
+
+    // Ordered list item
+    const olMatch = line.match(/^\d+\.\s+(.*)$/);
+    if (olMatch) {
+      if (listItems.length > 0 && !orderedList) flushList(i);
+      orderedList = true;
+      listItems.push(
+        <li key={`oli-${i}`} className="leading-relaxed">
+          {renderInline(olMatch[1])}
+        </li>
+      );
+      return;
+    }
+
+    flushList(i);
+    blocks.push(
+      <p key={`p-${i}`} className="leading-relaxed text-slate-700 dark:text-slate-200">
+        {renderInline(line)}
+      </p>
+    );
+  });
+
+  flushList(lines.length);
+
+  return <div className="space-y-2.5 text-xs">{blocks}</div>;
+}
 
 export function GraphRagAnalyst({
   t,
@@ -127,9 +252,9 @@ export function GraphRagAnalyst({
               ))}
             </div>
 
-            {/* Answer */}
-            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 leading-relaxed whitespace-pre-wrap text-xs">
-              {lastResponse.answer}
+            {/* Formatted Markdown Answer */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800">
+              <FormattedMarkdown content={lastResponse.answer} />
             </div>
           </div>
         ) : (
